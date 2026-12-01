@@ -179,14 +179,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ==== ЗАМЕНИТЕ на свой конфиг из Firebase console ====
-const firebaseConfig = {
-  apiKey: "ВАШ_API_KEY",
-  authDomain: "ваш-проект.firebaseapp.com",
-  projectId: "ваш-проект",
-  storageBucket: "ваш-проект.appspot.com",
-  messagingSenderId: "000000000000",
-  appId: "ВАШ_APP_ID"
-};
+  const firebaseConfig = {
+    apiKey: "AIzaSyD8UAMYokYk-F-BK_ATjFMwiH_WI0LCPKI",
+    authDomain: "azerta-1111.firebaseapp.com",
+    databaseURL: "https://azerta-1111-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "azerta-1111",
+    storageBucket: "azerta-1111.firebasestorage.app",
+    messagingSenderId: "99903940151",
+    appId: "1:99903940151:web:3868f06957a90c58c841b2"
+  };
 
 const FAKE_DOMAIN = "azerta.app";
 const toAuthEmail = n => `${n.toLowerCase().replace(/[^a-z0-9_.-]/g, "")}@${FAKE_DOMAIN}`;
