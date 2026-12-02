@@ -1,4 +1,4 @@
-const CACHE = 'azerta-v5';
+const CACHE = 'azerta-v6';
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -18,8 +18,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
 
-  // Страницы (index.html) — всегда из сети, кэш только как офлайн-запас
-  if (e.request.mode === 'navigate' || e.request.headers.get('accept')?.includes('text/html')) {
+  // Страницы — всегда из сети; кэш используется только если сети нет
+  if (e.request.mode === 'navigate' || (e.request.headers.get('accept') || '').includes('text/html')) {
     e.respondWith(
       fetch(e.request)
         .then(res => {
@@ -32,7 +32,7 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Прочие ресурсы (иконка, манифест и т.п.) — сначала сеть, при сбое кэш
+  // Прочие файлы (иконка, манифест) — сначала сеть, при сбое кэш
   e.respondWith(
     fetch(e.request)
       .then(res => {
