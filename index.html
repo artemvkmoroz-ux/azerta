@@ -4,163 +4,81 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Azerta</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
 <style>
-:root {
-  --bg: #0e1220; --bg2: #141a2e; --card: #1a2138; --line: #2a3358; 
-  --txt: #eef1ff; --mut: #8b93b8; --acc: #5b6cff; --acc2: #a45bff; 
-  --bub: #232b4d; --danger: #ff5252; --success: #26c281;
-}
-[data-theme="light"] {
-  --bg: #eef1fa; --bg2: #fff; --card: #fff; --line: #dde2f5; 
-  --txt: #1c2138; --mut: #68719a; --bub: #e4e8fb; --danger: #e53935; --success: #2e7d32;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; }
-body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--txt); overflow: hidden; }
-button { font: inherit; cursor: pointer; border: none; background: none; color: inherit; }
-input, textarea { font: inherit; color: var(--txt); background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; outline: none; width: 100%; }
-input:focus, textarea:focus { border-color: var(--acc); }
-button.prim { background: linear-gradient(135deg,var(--acc),var(--acc2)); color: #fff; border-radius: 12px; padding: 12px 20px; font-weight: 600; transition: transform 0.1s; }
-button.prim:active { transform: scale(0.98); }
-button.prim:disabled { opacity: 0.7; cursor: not-allowed; }
-button.ghost { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 11px 18px; }
-#errbar { position: fixed; left: 50%; transform: translateX(-50%); top: 20px; z-index: 999; background: #c62828; color: #fff; padding: 12px 20px; border-radius: 12px; max-width: 92vw; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.4); transition: opacity 0.3s; text-align: center; }
-#errbar.ok { background: #1b5e20; }
-#errbar.info { background: var(--acc); }
-
-/* AUTH */
-#authView { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(600px 400px at 15% 10%, rgba(91,108,255,.25), transparent), radial-gradient(500px 380px at 85% 85%, rgba(164,91,255,.22), transparent), var(--bg); z-index: 100; }
-.acard { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 34px 30px; width: min(92vw,380px); text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.5); position: relative; }
-.acard .logo { font-size: 44px; }
-.acard h1 { font-size: 30px; margin: 6px 0 4px; background: linear-gradient(135deg,var(--acc),var(--acc2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.acard .sub { color: var(--mut); font-size: 14px; margin-bottom: 22px; }
-.acard input { margin-bottom: 12px; text-align: center; }
-.acard .prim { width: 100%; }
-.acard .switch { margin-top: 14px; font-size: 13px; color: var(--mut); }
-.acard .switch a { color: var(--acc); cursor: pointer; font-weight: 600; }
-.spinner { display: none; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto; }
-@keyframes spin { to { transform: rotate(360deg); } }
-#authLoading { display: none; flex-direction: column; align-items: center; gap: 15px; padding: 20px 0; }
-#authLoading .spinner { display: block; border-top-color: var(--acc); width: 40px; height: 40px; border-width: 4px; }
-#authLoading p { color: var(--mut); font-size: 14px; }
-
-/* APP */
-#appView { display: flex; height: 100%; }
-#side { width: 100%; max-width: 360px; min-width: 300px; background: var(--bg2); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
-#sideHead { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-#sideHead .logo { font-size: 22px; }
-#sideHead b { font-size: 19px; background: linear-gradient(135deg,var(--acc),var(--acc2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-#sideHead .sp { flex: 1; }
-#sideHead button { font-size: 20px; width: 36px; height: 36px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; }
-#searchWrap { padding: 8px 12px; }
-#tabs { display: flex; gap: 6px; padding: 0 12px 8px; }
-#tabs button { flex: 1; padding: 8px; border-radius: 10px; color: var(--mut); background: var(--bg); }
-#tabs button.on { background: var(--acc); color: #fff; font-weight: 600; }
-#list { flex: 1; overflow-y: auto; padding: 4px 6px; }
-.item { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 14px; cursor: pointer; user-select: none; }
-.item:hover, .item.act { background: var(--card); }
-.av { border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; object-fit: cover; position: relative; }
-.dot { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--success); border: 2px solid var(--bg2); }
-.avwrap { position: relative; flex-shrink: 0; }
-.ic { flex: 1; min-width: 0; }
-.iname { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
-.ilast { font-size: 13px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.iright { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
-.badge { background: var(--acc); color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 1px 7px; min-width: 18px; text-align: center; }
-.mark { font-size: 11px; }
-.mark.scam { background: var(--danger); color: #fff; border-radius: 4px; padding: 1px 5px; font-weight: 800; }
-.hint { color: var(--mut); text-align: center; padding: 26px 18px; font-size: 14px; line-height: 1.5; }
-
-/* CHAT */
-#chatSec { flex: 1; display: flex; flex-direction: column; background: var(--bg); position: relative; min-width: 0; transition: transform .2s; }
-#chatSec:not(.open) #chatBody { display: none; }
-#empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--mut); }
-@media (max-width: 760px) {
-  #chatSec { position: fixed; inset: 0; z-index: 5; transform: translateX(100%); }
-  #chatSec.open { transform: none; }
-}
-#chatBody { display: flex; flex-direction: column; height: 100%; }
-#chatHead { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--bg2); border-bottom: 1px solid var(--line); }
-#chatHead .grow { flex: 1; min-width: 0; }
-#peerName { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 4px; }
-#peerStatus { font-size: 12px; color: var(--mut); }
-#btnBack { font-size: 22px; padding: 4px 8px; }
-#msgs { flex: 1; overflow-y: auto; padding: 14px 12px 6px; display: flex; flex-direction: column; gap: 2px; scroll-behavior: smooth; }
-.daysep { align-self: center; background: var(--bub); color: var(--mut); font-size: 12px; border-radius: 10px; padding: 3px 12px; margin: 10px 0; }
-.mrow { display: flex; gap: 8px; margin-top: 6px; animation: fadeIn .2s ease; }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.mrow.own { flex-direction: row-reverse; }
-.bub { max-width: min(76%,520px); background: var(--bub); border-radius: 16px; padding: 8px 12px; font-size: 15px; line-height: 1.35; word-wrap: break-word; white-space: pre-wrap; position: relative; }
-.mrow.own .bub { background: linear-gradient(135deg,var(--acc),var(--acc2)); color: #fff; }
-.bub .meta { font-size: 11px; opacity: .75; text-align: right; margin-top: 3px; display: flex; gap: 5px; justify-content: flex-end; align-items: center; }
-
-/* INPUT */
-#inputBar { display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--bg2); border-top: 1px solid var(--line); }
-#inputBar button { width: 40px; height: 40px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); font-size: 18px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-#inp { flex: 1; border-radius: 20px; resize: none; max-height: 110px; padding: 10px 14px; }
-#btnSend { background: linear-gradient(135deg,var(--acc),var(--acc2)); border: none !important; color: #fff; }
+:root { --bg:#0e1220; --bg2:#141a2e; --card:#1a2138; --line:#2a3358; --txt:#eef1ff; --mut:#8b93b8; --acc:#5b6cff; --acc2:#a45bff; --danger:#ff5252; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--txt); height:100vh; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+#authView { width:100%; max-width:400px; padding:20px; }
+.acard { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:30px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,0.5); }
+.acard h1 { font-size:28px; margin-bottom:20px; background:linear-gradient(135deg,var(--acc),var(--acc2)); -webkit-background-clip:text; color:transparent; }
+input { width:100%; padding:12px; margin-bottom:12px; border-radius:10px; border:1px solid var(--line); background:var(--bg2); color:var(--txt); text-align:center; }
+button { width:100%; padding:12px; border-radius:10px; border:none; background:linear-gradient(135deg,var(--acc),var(--acc2)); color:#fff; font-weight:bold; cursor:pointer; }
+button:disabled { opacity:0.5; }
+.hint { color:var(--mut); font-size:13px; margin-top:15px; }
+.spinner { width:40px; height:40px; border:4px solid var(--line); border-top-color:var(--acc); border-radius:50%; animation:spin 1s linear infinite; margin:0 auto 15px; }
+@keyframes spin { 100% { transform:rotate(360deg); } }
+#errbar { position:fixed; top:20px; left:50%; transform:translateX(-50%); background:var(--danger); color:#fff; padding:10px 20px; border-radius:10px; z-index:999; font-size:14px; text-align:center; }
+#errbar.ok { background:#26c281; }
+#appView { display:none; width:100%; height:100vh; }
+.side { width:300px; background:var(--bg2); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+.sideHead { padding:15px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; font-weight:bold; }
+#list { flex:1; overflow-y:auto; padding:10px; }
+.item { padding:10px; border-radius:10px; cursor:pointer; }
+.item:hover { background:var(--line); }
+.chatSec { flex:1; display:flex; flex-direction:column; }
+#msgs { flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:10px; }
+.bub { padding:10px 15px; border-radius:15px; max-width:70%; background:var(--line); align-self:flex-start; }
+.bub.own { background:var(--acc); align-self:flex-end; }
+#inp { border-radius:20px; margin:10px; width:auto; flex:1; }
+.inputBar { display:flex; padding:10px; background:var(--bg2); border-top:1px solid var(--line); }
 </style>
 </head>
 <body>
 <div id="errbar" hidden></div>
 
-<section id="authView">
- <div class="acard">
-  <div class="logo">⚡</div>
-  <h1>Azerta</h1>
-  <div class="sub" id="aSub">Мессенджер нового поколения</div>
-  
-  <div id="authLoading">
-    <div class="spinner"></div>
-    <p>Подключение к серверам...</p>
-  </div>
-
-  <div id="aFormWrap">
-    <div id="aForm1">
-     <input id="aNick" placeholder="Ник" autocapitalize="off" autocomplete="off">
-     <input id="aPass" type="password" placeholder="Пароль">
-     <button class="prim" id="aBtnL">Войти</button>
-     <div class="switch">Нет аккаунта? <a id="aToReg">Зарегистрироваться</a></div>
+<div id="authView">
+  <div class="acard">
+    <div class="logo" style="font-size:40px;">⚡</div>
+    <h1>Azerta</h1>
+    
+    <div id="authLoading" style="display:none;">
+      <div class="spinner"></div>
+      <p class="hint">Подключение к серверам...</p>
     </div>
-    <div id="aForm2" hidden>
-     <input id="rNick" placeholder="Придумайте ник" autocapitalize="off" autocomplete="off">
-     <input id="rPass" type="password" placeholder="Пароль (от 6 символов)">
-     <button class="prim" id="aBtnR">Создать аккаунт</button>
-     <div class="switch">Уже есть аккаунт? <a id="aToLog">Войти</a></div>
+
+    <div id="aFormWrap">
+      <div id="aForm1">
+        <input id="aNick" placeholder="Ник" autocapitalize="off">
+        <input id="aPass" type="password" placeholder="Пароль">
+        <button id="aBtnL">Войти</button>
+        <div class="hint">Нет аккаунта? <a href="#" id="aToReg" style="color:var(--acc);">Создать</a></div>
+      </div>
+      <div id="aForm2" hidden>
+        <input id="rNick" placeholder="Придумайте ник" autocapitalize="off">
+        <input id="rPass" type="password" placeholder="Пароль">
+        <button id="aBtnR">Создать аккаунт</button>
+        <div class="hint">Уже есть? <a href="#" id="aToLog" style="color:var(--acc);">Войти</a></div>
+      </div>
     </div>
   </div>
- </div>
-</section>
+</div>
 
-<main id="appView" hidden>
- <aside id="side">
-  <div id="sideHead">
-   <span class="logo">⚡</span><b>Azerta</b><span class="sp"></span>
-   <button id="btnAdd" title="Новый контакт">＋</button>
-   <button id="btnSet" title="Настройки">⚙️</button>
+<div id="appView">
+  <div class="side">
+    <div class="sideHead">
+      <span>⚡ Azerta</span>
+      <button id="btnAdd" style="width:auto;padding:5px 10px;font-size:12px;">+ Контакт</button>
+    </div>
+    <div id="list"><div class="hint">Загрузка...</div></div>
   </div>
-  <div id="searchWrap"><input id="search" placeholder="Поиск…"></div>
-  <div id="tabs"><button id="tabChats" class="on">Чаты</button><button id="tabContacts">Контакты</button></div>
-  <div id="list"><div class="hint">Загрузка...</div></div>
- </aside>
- <section id="chatSec">
-  <div id="empty"><span style="font-size:40px">⚡</span><b>Выберите чат</b><div class="hint">Добавьте контакт через «＋» наверху</div></div>
-  <div id="chatBody">
-   <div id="chatHead">
-    <button id="btnBack">‹</button>
-    <div id="peerAv"></div>
-    <div class="grow"><div id="peerName"></div><div id="peerStatus"></div></div>
-    <button id="btnInfo">ⓘ</button>
-   </div>
-   <div id="msgs"></div>
-   <div id="inputBar">
-    <textarea id="inp" rows="1" placeholder="Сообщение..."></textarea>
-    <button id="btnSend">➤</button>
-   </div>
+  <div class="chatSec">
+    <div id="msgs"><div class="hint">Выберите чат</div></div>
+    <div class="inputBar" id="inputBar" style="display:none;">
+      <input id="inp" placeholder="Сообщение...">
+      <button id="btnSend" style="width:60px;margin-left:10px;">➤</button>
+    </div>
   </div>
- </section>
-</main>
+</div>
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -174,272 +92,134 @@ const CFG = {
   messagingSenderId: "99903940151",
   appId: "1:99903940151:web:3868f06957a90c58c841b2"
 };
-
-// Инициализация с обработкой ошибок
-let auth, db;
-try {
-  firebase.initializeApp(CFG);
-  auth = firebase.auth();
-  db = firebase.firestore();
-} catch(e) {
-  document.body.innerHTML = '<h2 style="color:red;text-align:center;margin-top:50px;">Ошибка подключения к Firebase. Проверьте интернет.</h2>';
-}
-
+firebase.initializeApp(CFG);
+const auth = firebase.auth();
+const db = firebase.firestore();
 const $ = id => document.getElementById(id);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-function showErr(t) { const b = $('errbar'); b.className = ''; b.textContent = t; b.hidden = false; clearTimeout(showErr.t); showErr.t = setTimeout(() => b.hidden = true, 5000); }
-function showInfo(t) { const b = $('errbar'); b.className = 'info'; b.textContent = t; b.hidden = false; clearTimeout(showInfo.t); showInfo.t = setTimeout(() => b.hidden = true, 3000); }
-function showSuccess(t) { const b = $('errbar'); b.className = 'ok'; b.textContent = t; b.hidden = false; clearTimeout(showSuccess.t); showSuccess.t = setTimeout(() => b.hidden = true, 3000); }
+function err(t) { const b = $('errbar'); b.textContent = t; b.hidden = false; b.className = ''; setTimeout(()=>b.hidden=true, 5000); }
+function ok(t) { const b = $('errbar'); b.textContent = t; b.hidden = false; b.className = 'ok'; setTimeout(()=>b.hidden=true, 3000); }
 
-const COLORS = ['#5b6cff','#a45bff','#ff4d94','#ffa726','#26c281','#26c6da','#ff5252','#7e57c2'];
-const emailOf = n => n.toLowerCase() + '@azerta.app';
+let myNick = '', curChat = null, unsubMsgs = null;
 
-let me = null, myNick = '', contacts = [], chats = {}, users = {}, curNick = null, msgUnsub = null;
-let chatUnsubs = {}, replyTo = null, lastArr = [];
-
-// Функция блокировки кнопок и показа лоадера
-function setLoading(isLoading) {
-  $('aFormWrap').hidden = isLoading;
-  $('authLoading').style.display = isLoading ? 'flex' : 'none';
+// Блокировка интерфейса
+function load(isLoad) {
+  $('aFormWrap').hidden = isLoad;
+  $('authLoading').style.display = isLoad ? 'block' : 'none';
 }
 
 async function doAuth(reg) {
-  const src = reg ? {n: $('rNick').value, p: $('rPass').value} : {n: $('aNick').value, p: $('aPass').value};
-  const n = (src.n || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-  const p = src.p || '';
+  const n = (reg ? $('rNick').value : $('aNick').value).trim().toLowerCase();
+  const p = reg ? $('rPass').value : $('aPass').value;
+  if (n.length < 3) return err('Ник от 3 символов');
+  if (p.length < 6) return err('Пароль от 6 символов');
 
-  if (!/^[a-z0-9_]{3,20}$/.test(n)) return showErr('Ник: от 3 до 20 символов (латиница/цифры)');
-  if (p.length < 6) return showErr('Пароль должен быть от 6 символов');
-
-  setLoading(true);
-
+  load(true);
   try {
     let cred;
     if (reg) {
-      // Регистрация
-      cred = await auth.createUserWithEmailAndPassword(emailOf(n), p);
+      cred = await auth.createUserWithEmailAndPassword(n + '@azerta.app', p);
+      await db.collection('users').doc(cred.user.uid).set({ nickname: n, contacts: [], lastSeen: Date.now() });
     } else {
-      // Вход
-      try { 
-        cred = await auth.signInWithEmailAndPassword(emailOf(n), p); 
-      } catch(e) {
-        // Если не найден, но это вкладка "Вход" - возможно, ошибка в пароле
-        if (e.code === 'auth/user-not-found') throw new Error('Аккаунт не найден. Нажмите "Зарегистрироваться"');
-        throw e;
-      }
+      cred = await auth.signInWithEmailAndPassword(n + '@azerta.app', p);
     }
-
-    // Профиль создаем в любом случае (если регистрация - точно, если вход - обновляем lastSeen)
-    const ref = db.collection('users').doc(cred.user.uid);
-    const doc = await ref.get();
-
-    if (!doc.exists) {
-      // Если аккаунт в Auth есть, а в базе нет — создаем профиль
-      await ref.set({
-        nickname: n,
-        name: n,
-        color: COLORS[Math.floor(Math.random()*COLORS.length)],
-        contacts: [],
-        lastSeen: Date.now()
-      });
-    } else {
-      // Обновляем lastSeen и ник (на случай смены)
-      await ref.update({
-        lastSeen: Date.now(),
-        nickname: n 
-      }).catch(()=>{});
-    }
-
-    // Успех — onAuthStateChanged сам переключит экран
-    showSuccess(reg ? 'Аккаунт создан!' : 'Добро пожаловать!');
-
+    ok('Успех!');
   } catch(e) {
-    let msg = e.message || e.code;
-    if (e.code === 'auth/wrong-password') msg = 'Неверный пароль';
-    if (e.code === 'auth/invalid-credential') msg = 'Неверный ник или пароль';
-    if (e.code === 'auth/too-many-requests') msg = 'Слишком много попыток. Подождите.';
-    if (e.code === 'auth/email-already-in-use') msg = 'Этот ник уже занят';
-    if (e.code === 'auth/network-request-failed') msg = 'Нет интернета';
-    showErr('Ошибка: ' + msg);
-    setLoading(false);
+    err(e.code === 'auth/user-not-found' ? 'Аккаунт не найден' : 'Ошибка: ' + e.message);
+    load(false);
   }
 }
-
 $('aBtnL').onclick = () => doAuth(false);
 $('aBtnR').onclick = () => doAuth(true);
-$('aToReg').onclick = () => { $('aForm1').hidden = true; $('aForm2').hidden = false; };
-$('aToLog').onclick = () => { $('aForm1').hidden = false; $('aForm2').hidden = true; };
-$('aPass').addEventListener('keydown', e => { if (e.key === 'Enter') doAuth(false); });
-$('rPass').addEventListener('keydown', e => { if (e.key === 'Enter') doAuth(true); });
+$('aToReg').onclick = (e) => { e.preventDefault(); $('aForm1').hidden=true; $('aForm2').hidden=false; };
+$('aToLog').onclick = (e) => { e.preventDefault(); $('aForm1').hidden=false; $('aForm2').hidden=true; };
 
-// ГЛАВНЫЙ ОБРАБОТЧИК ВХОДА
-auth.onAuthStateChanged(async (u) => {
-  if (!u) {
-    // Если вышли
-    $('authView').hidden = false;
-    $('appView').hidden = true;
-    setLoading(false);
+// ГЛАВНОЕ: Таймаут 10 секунд
+auth.onAuthStateChanged(async (user) => {
+  if (!user) {
+    $('authView').style.display = 'block';
+    $('appView').style.display = 'none';
+    load(false);
     return;
   }
-
-  // Если вошли, показываем загрузку
-  $('authView').hidden = false;
-  $('appView').hidden = true;
-  setLoading(true);
+  
+  load(true);
+  
+  // Ждем профиль, но не более 10 секунд
+  const timeoutPromise = new Promise((_, reject) => 
+    setTimeout(() => reject(new Error('Таймаут подключения к базе данных. Проверьте правила Firestore!')), 10000)
+  );
 
   try {
-    // Принудительно читаем профиль
-    const doc = await db.collection('users').doc(u.uid).get();
-    if (doc.exists && doc.data().nickname) {
-      startApp(doc.data().nickname, u.uid);
+    const docPromise = db.collection('users').doc(user.uid).get();
+    const doc = await Promise.race([docPromise, timeoutPromise]);
+    
+    if (doc.exists) {
+      myNick = doc.data().nickname || user.email.split('@')[0];
     } else {
-      // Если профиль битый или его нет (бывает при сбоях), создаем заново
-      const fallbackNick = u.email.split('@')[0];
-      await db.collection('users').doc(u.uid).set({
-        nickname: fallbackNick,
-        name: fallbackNick,
-        color: COLORS[0],
-        contacts: [],
-        lastSeen: Date.now()
-      }, { merge: true });
-      startApp(fallbackNick, u.uid);
+      myNick = user.email.split('@')[0];
+      await db.collection('users').doc(user.uid).set({ nickname: myNick, contacts: [], lastSeen: Date.now() }).catch(()=>{});
     }
-  } catch(err) {
-    showErr('Ошибка базы: ' + err.message);
-    setLoading(false);
-    await auth.signOut(); // Сбрасываем, чтобы не зациклиться
+    
+    // УСПЕХ
+    $('authView').style.display = 'none';
+    $('appView').style.display = 'flex';
+    
+    // Слушаем контакты
+    db.collection('users').doc(user.uid).onSnapshot(d => {
+      if(d.exists) {
+        const contacts = d.data().contacts || [];
+        $('list').innerHTML = contacts.map(c => `<div class="item" onclick="openChat('${c}')">@${c}</div>`).join('') || '<div class="hint">Нет контактов</div>';
+      }
+    });
+
+  } catch(e) {
+    err(e.message);
+    await auth.signOut(); // Сбрасываем, чтобы не висело
+    load(false);
   }
 });
 
-function startApp(nick, uid) {
-  myNick = nick;
-  $('authView').hidden = true;
-  $('appView').hidden = false;
-
-  // Слушаем изменения профиля
-  db.collection('users').doc(uid).onSnapshot(d => {
-    if (!d.exists) return;
-    me = Object.assign({nickname: nick}, d.data());
-    contacts = me.contacts || [];
-    contacts.forEach(x => watchChat(x));
-    buildList();
-  }, e => {
-    showErr('Сбой профиля: ' + e.message);
-  });
-
-  setInterval(() => {
-    if (auth.currentUser) db.collection('users').doc(auth.currentUser.uid).update({lastSeen: Date.now()}).catch(()=>{});
-  }, 60000);
-}
-
-function watchChat(nick) {
-  if (chatUnsubs[nick]) return;
-  chatUnsubs[nick] = db.collection('chats').doc([myNick, nick].sort().join('__')).onSnapshot(d => {
-    const c = d.data() || {};
-    c.nick = nick;
-    chats[nick] = c;
-    buildList();
-  }, () => {});
+window.openChat = (nick) => {
+  curChat = nick;
+  $('inputBar').style.display = 'flex';
+  if (unsubMsgs) unsubMsgs();
+  const chatId = [myNick, nick].sort().join('__');
   
-  db.collection('users').where('nickname', '==', nick).limit(1).get().then(q => {
-    if (!q.empty) {
-      users[nick] = q.docs[0].data();
-      users[nick]._ref = q.docs[0].ref;
-      buildList();
-    }
-  }).catch(()=>{});
-}
-
-function buildList() {
-  let names = contacts.slice();
-  let html = names.map(n => {
-    const u = users[n] || {}, c = chats[n] || {};
-    let last = c.lastText || 'Нет сообщений';
-    if (c.lastType === 'audio') last = '🎤 Голосовое';
-    return '<div class="item' + (curNick === n ? ' act' : '') + '" data-nick="' + esc(n) + '">' +
-      '<div class="avwrap"><div class="av" style="width:44px;height:44px;background:' + (u.color||'#5b6cff') + '">' + esc((u.name||n)[0].toUpperCase()) + '</div></div>' +
-      '<div class="ic"><div class="iname">' + esc(u.name || n) + '</div><div class="ilast">' + esc(last) + '</div></div>' +
-      '</div>';
-  }).join('');
+  db.collection('chats').doc(chatId).set({ members: [myNick, nick] }, { merge: true }).catch(()=>{});
   
-  if (!names.length) html = '<div class="hint">У вас нет контактов.<br>Нажмите «＋» чтобы добавить.</div>';
-  $('list').innerHTML = html;
-}
-
-$('list').addEventListener('click', e => {
-  const it = e.target.closest('.item');
-  if (it) openChat(it.dataset.nick);
-});
-
-async function openChat(nick) {
-  if (!nick) return;
-  curNick = nick;
-  $('empty').style.display = 'none';
-  $('chatSec').classList.add('open');
-  
-  $('peerName').textContent = (users[nick] && users[nick].name) || nick;
-  
-  if (msgUnsub) msgUnsub();
-  
-  // Создаем чат если нет
-  await db.collection('chats').doc([myNick, nick].sort().join('__')).set({members:[myNick,nick].sort()}, {merge:true}).catch(()=>{});
-
-  msgUnsub = db.collection('chats').doc([myNick, nick].sort().join('__')).collection('messages').orderBy('ts','asc').onSnapshot(s => {
-    const arr = [];
-    s.forEach(d => arr.push(Object.assign({id:d.id}, d.data())));
-    lastArr = arr;
-    
+  unsubMsgs = db.collection('chats').doc(chatId).collection('messages').orderBy('ts', 'asc').onSnapshot(s => {
     let html = '';
-    arr.forEach(m => {
-      const own = m.author === myNick;
-      html += '<div class="mrow' + (own ? ' own' : '') + '">' +
-        '<div class="bub">' + esc(m.text || '⚠️') + 
-        '<div class="meta">' + new Date(m.ts).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) + '</div></div></div>';
+    s.forEach(d => {
+      const m = d.data();
+      const isOwn = m.author === myNick;
+      html += `<div class="bub ${isOwn?'own':''}">${m.text}</div>`;
     });
     $('msgs').innerHTML = html || '<div class="hint">Нет сообщений</div>';
     $('msgs').scrollTop = $('msgs').scrollHeight;
   });
-}
-
-$('btnBack').onclick = () => {
-  $('chatSec').classList.remove('open');
-  if (msgUnsub) msgUnsub();
-  curNick = null;
-  $('empty').style.display = '';
 };
 
 $('btnSend').onclick = async () => {
   const t = $('inp').value.trim();
-  if (!t || !curNick) return;
+  if (!t || !curChat) return;
   $('inp').value = '';
-  
-  await db.collection('chats').doc([myNick, curNick].sort().join('__')).collection('messages').add({
-    author: myNick, text: t, ts: Date.now()
-  });
-  await db.collection('chats').doc([myNick, curNick].sort().join('__')).update({
-    lastText: t, lastTs: Date.now(), lastAuthor: myNick
-  }).catch(()=>{});
+  const chatId = [myNick, curChat].sort().join('__');
+  await db.collection('chats').doc(chatId).collection('messages').add({ author: myNick, text: t, ts: Date.now() });
+  await db.collection('chats').doc(chatId).update({ lastText: t }).catch(()=>{});
 };
 
-$('inp').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('btnSend').click(); }
-});
-
-// Добавление контакта
 $('btnAdd').onclick = async () => {
-  const nick = prompt('Введите ник пользователя:');
+  const nick = prompt('Введите ник для добавления:');
   if (!nick) return;
   const n = nick.trim().toLowerCase();
-  if (n === myNick) return showErr('Это вы');
-  
-  const q = await db.collection('users').where('nickname','==',n).get();
-  if (q.empty) return showErr('Пользователь не найден');
-  
+  if(n === myNick) return err('Это вы');
+  const q = await db.collection('users').where('nickname', '==', n).get();
+  if(q.empty) return err('Пользователь не найден');
   await db.collection('users').doc(auth.currentUser.uid).update({
     contacts: firebase.firestore.FieldValue.arrayUnion(n)
   });
-  showSuccess('Контакт добавлен');
+  ok('Контакт добавлен');
 };
 </script>
 </body>
