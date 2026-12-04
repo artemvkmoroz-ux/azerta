@@ -138,6 +138,13 @@ input:focus{outline:none;border-color:var(--acc)}
 .typing i:nth-child(3){animation-delay:.4s}
 @keyframes bl{0%,60%,100%{opacity:.3}30%{opacity:1}}
 
+/* голосовые сообщения */
+.aud{display:flex;align-items:center;gap:8px;min-width:150px}
+.aplay{width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;
+  font-size:15px;flex-shrink:0;padding:0}
+.mrow.own .aplay{background:rgba(255,255,255,.28)}
+.adur{font-size:12px;opacity:.85;white-space:nowrap}
+
 .replyBar{display:flex;align-items:center;gap:9px;padding:8px 16px;font-size:13px;z-index:2;
   background:rgba(51,144,236,.09);border-top:1px solid var(--line)}
 .replyBar .rt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -270,6 +277,7 @@ input:focus{outline:none;border-color:var(--acc)}
         <button class="iconBtn" id="btnTheme">☀</button>
       </div>
       <div class="sideTop" style="padding-top:0">
+        <button class="iconBtn" id="btnSaved" title="Избранное">🗃</button>
         <button class="iconBtn" id="btnAdd" title="Новый контакт">＋</button>
         <button class="iconBtn" id="btnGroup" title="Новая группа">👥</button>
         <button class="iconBtn" id="btnChannel" title="Новый канал">📢</button>
@@ -299,7 +307,7 @@ input:focus{outline:none;border-color:var(--acc)}
         <button class="xBtn" id="replyCancel">✕</button>
       </div>
       <div class="inputBar" id="inputBar" style="display:none">
-        <button class="rnd" id="btnMic" title="Удерживайте — голос в текст">🎙</button>
+        <button class="rnd" id="btnMic" title="Тап — речь в текст, удержание — голосовое">🎙</button>
         <textarea id="inp" rows="1" placeholder="Сообщение…"></textarea>
         <button class="rnd" id="btnEmoji">😊</button>
         <button class="rnd" id="btnAttach">📎</button>
@@ -351,6 +359,7 @@ const err=t=>notify(t,false), ok=t=>notify(t,true);
 let myUid=null,myNick='',myAvatar=null,curChatId=null,curChat=null;
 let unsubMsgs=null,unsubChat=null,unsubPeer=null,unIncoming=null;
 let myChats=[],contacts=[],msgsCache=[],pendingReply=null,lastSentTs=0;
+let myPinned=[],myMuted=[],draftKey=null;
 const chatSubs={},chatMeta={},userCache={};
 let pinned=null;
 
@@ -364,6 +373,7 @@ function avHtml(nick,online,avatar,id){
 }
 const isOnline=ls=>ls&&Date.now()-ls<70000;
 const privIdOf=n=>[myNick,n].sort().join('__');
+const fmtDur=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 
 /* ---------- имена контактов ---------- */
 const contactsMap={};
@@ -437,6 +447,7 @@ auth.onAuthStateChanged(async user=>{
     syncProfile();
     ref.onSnapshot(s=>{if(!s.exists)return;const v=s.data();
       contacts=v.contacts||[];rebuildContactsMap();
+      myPinned=v.pinnedChats||[];myMuted=v.mutedChats||[];
       myChats=v.myChats||[];myAvatar=v.avatar||null;
       syncChatSubs();renderList();syncProfile();});
     const beat=()=>ref.update({lastSeen:Date.now()}).catch(()=>{});
@@ -459,10 +470,15 @@ function syncChatSubs(){
   myChats.forEach(id=>{
     if(chatSubs[id])return;
     chatSubs[id]=db.collection('chats').doc(id).onSnapshot(d=>{
-      if(!d.exists)return;const c=d.data();
-      const isPriv=c.type==='private';
+      if(!d.exists){
+        if(id.startsWith('saved__')){chatMeta[id]={type:'saved',title:'Избранное',
+          peer:myNick,members:[myNick],admins:[myNick],last:'',lastTs:0,unread:0};renderList();}
+        return;}
+      const c=d.data();
+      const isPriv=c.type==='private',isSaved=c.type==='saved';
       const peer=isPriv?(c.members||[]).find(n=>n!==myNick)||'?' :null;
-      chatMeta[id]={type:c.type||'private',title:isPriv?aliasOf(peer):(c.title||'Чат'),peer,
+      chatMeta[id]={type:c.type||'private',
+        title:isSaved?'Избранное':isPriv?aliasOf(peer):(c.title||'Чат'),peer,
         last:c.lastText||'',lastTs:c.lastTs||0,unread:(c.unread&&c.unread[myNick])||0,
         members:c.members||[],admins:c.admins||[]};
       if(isPriv)loadPeerUser(peer);
@@ -488,20 +504,24 @@ function renderList(){
   const shown=myChats.filter(id=>chatMeta[id])
     .map(id=>({id,...chatMeta[id]}))
     .filter(c=>c.title.toLowerCase().includes(q))
-    .sort((a,b)=>b.lastTs-a.lastTs);
+    .sort((a,b)=>(myPinned.includes(b.id)?1:0)-(myPinned.includes(a.id)?1:0)||b.lastTs-a.lastTs);
   const el=$('list');
   if(!shown.length){el.innerHTML='<div class="empty">Нет чатов.<br>Нажмите «＋», чтобы добавить контакт</div>';return;}
   el.innerHTML=shown.map(c=>{
     const u=userCache[c.peer];
     const av=c.type==='private'
       ?avHtml(c.peer,isOnline(u&&u.lastSeen),u&&u.avatar)
-      :avHtml(c.type==='channel'?'📢':'👥');
+      :avHtml(c.type==='saved'?'🗃':c.type==='channel'?'📢':'👥');
     const sub=c.type==='group'?c.members.length+' участн. · '+(c.last||''):
-      c.type==='channel'?'канал · '+(c.last||''):(c.last||'');
+      c.type==='channel'?'канал · '+(c.last||''):
+      c.type==='saved'?'заметки для себя':(c.last||'');
+    const pinMark=myPinned.includes(c.id)?'📌 ':'';
+    const muteMark=myMuted.includes(c.id)?' 🔕':'';
     return '<div class="item'+(curChatId===c.id?' active':'')+'" data-id="'+c.id+'">'+
-      av+'<div class="info"><div class="r1"><b>'+esc(c.title)+'</b>'+
+      av+'<div class="info"><div class="r1"><b>'+pinMark+esc(c.title)+muteMark+'</b>'+
       '<span class="t">'+(c.lastTs?new Date(c.lastTs).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'')+'</span></div>'+
-      '<span>'+esc(sub)+'</span></div>'+(c.unread?'<div class="badge">'+c.unread+'</div>':'')+'</div>';
+      '<span>'+esc(sub)+'</span></div>'+
+      (c.unread&&!myMuted.includes(c.id)?'<div class="badge">'+c.unread+'</div>':'')+'</div>';
   }).join('');
 }
 $('inpSearch').addEventListener('input',renderList);
@@ -520,20 +540,33 @@ async function openChat(id){
   $('readonlyNote').classList.add('hidden');
   $('inputBar').style.display='flex';
 
+  /* черновик */
+  draftKey=id;
+  inp.value=localStorage.getItem('draft_'+id)||'';
+  inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,120)+'px';
+
   const cref=db.collection('chats').doc(id);
   let snap;try{snap=await cref.get();}catch(e){$('msgs').innerHTML='<div class="empty">Ошибка доступа</div>';return;}
   if(!snap.exists){
     const meta=chatMeta[id];
-    if(meta&&meta.type==='private'){
-      await cref.set({type:'private',members:[myNick,meta.peer],unread:{},lastText:'',lastTs:Date.now()});
+    if(meta&&(meta.type==='private'||meta.type==='saved')){
+      await cref.set(meta.type==='saved'
+        ?{type:'saved',members:[myNick],unread:{},lastText:'',lastTs:Date.now()}
+        :{type:'private',members:[myNick,meta.peer],unread:{},lastText:'',lastTs:Date.now()});
       snap=await cref.get();
     }else{$('msgs').innerHTML='<div class="empty">Чат не найден</div>';return;}
   }
   const c=snap.data();curChat={id,...c};
-  const isPriv=c.type==='private',isChan=c.type==='channel',isAdmin=(c.admins||[]).includes(myNick);
+  const isPriv=c.type==='private',isSaved=c.type==='saved',
+        isChan=c.type==='channel',isAdmin=(c.admins||[]).includes(myNick);
   const peer=isPriv?(c.members||[]).find(n=>n!==myNick):null;
 
-  if(isPriv){
+  if(isSaved){
+    $('peerName').textContent='Избранное';
+    $('peerAv').outerHTML=avHtml('🗃',undefined,undefined,'peerAv');
+    $('peerStatus').textContent='только для тебя';
+    $('peerStatus').className='';
+  }else if(isPriv){
     $('peerName').textContent=aliasOf(peer);
     const u=userCache[peer];
     $('peerAv').outerHTML=avHtml(peer,false,u&&u.avatar,'peerAv');
@@ -589,6 +622,8 @@ function rebindPeerStatus(u){
 }
 $('backBtn').onclick=closeChat;
 function closeChat(){
+  if(draftKey)localStorage.setItem('draft_'+draftKey,inp.value);
+  draftKey=null;
   $('chatSec').classList.remove('open');
   curChat=null;curChatId=null;
   $('inputBar').style.display='none';
@@ -602,7 +637,9 @@ function renderMessages(){
   const q=($('inpFind').value||'').trim().toLowerCase();
   const list=q?msgsCache.filter(m=>(m.text||'').toLowerCase().includes(q)):msgsCache;
   if(!list.length){$('msgs').innerHTML='<div class="empty">'+(q?'Совпадений нет':
-    (curChat.type==='channel'?'В канале пока нет постов':'Нет сообщений.<br>Напишите первым 👋'))+'</div>';return;}
+    (curChat.type==='channel'?'В канале пока нет постов':
+     curChat.type==='saved'?'Перешли сюда заметки, фото и ссылки —<br>они сохранятся навсегда 🗃':
+     'Нет сообщений.<br>Напишите первым 👋'))+'</div>';return;}
   const isGroup=curChat.type!=='private';
   const peer=isGroup?null:(curChat.members||[]).find(n=>n!==myNick);
   let html='',lastDate='';
@@ -619,6 +656,8 @@ function renderMessages(){
     if(m.deleted)inner+='<i>Сообщение удалено</i>';
     else{
       if(m.img)inner+='<img class="photo" src="'+m.img+'" alt="фото">';
+      if(m.audio)inner+='<div class="aud"><button class="aplay" data-src="'+m.audio+'">▶</button>'+
+        '<span class="adur">🎤 '+fmtDur(m.dur||0)+'</span></div>';
       if(m.text)inner+=esc(m.text)+(m.edited?' <span style="font-size:10px;opacity:.6">(изм.)</span>':'');
     }
     const rx=m.reactions||{};
@@ -638,6 +677,12 @@ function renderMessages(){
 $('inpFind').addEventListener('input',renderMessages);
 $('btnFind').onclick=()=>$('inpFind').classList.toggle('hidden');
 $('msgs').addEventListener('click',e=>{
+  const ap=e.target.closest('.aplay');
+  if(ap){e.stopPropagation();
+    if(ap._a){ap._a.pause();ap._a=null;ap.textContent='▶';return;}
+    const a=new Audio(ap.dataset.src);ap._a=a;ap.textContent='⏸';a.play();
+    a.onended=()=>{ap.textContent='▶';ap._a=null;};
+    return;}
   const ph=e.target.closest('.photo');
   if(ph){const lb=$('lightbox');lb.innerHTML='<img src="'+ph.src+'">';lb.classList.remove('hidden');
     lb.onclick=()=>lb.classList.add('hidden');return;}
@@ -683,7 +728,7 @@ function showMsgMenu(id,x,y){
   menu.querySelectorAll('[data-rx]').forEach(s=>s.onclick=()=>{toggleReaction(id,s.dataset.rx);menu.remove();});
   menu.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.a;menu.remove();
-    if(a==='reply'){pendingReply={id:m.id,nick:m.author,text:(m.text||'📷 Фото').slice(0,60)};
+    if(a==='reply'){pendingReply={id:m.id,nick:m.author,text:(m.text||m.audio?'🎤 Голосовое':'📷 Фото').slice(0,60)};
       $('replyBar').classList.remove('hidden');
       $('replyTxt').innerHTML='<b>↩ '+esc(aliasOf(pendingReply.nick))+'</b> '+esc(pendingReply.text);
       $('inp').focus();}
@@ -693,9 +738,9 @@ function showMsgMenu(id,x,y){
       db.collection('chats').doc(curChatId).collection('messages').doc(id)
         .update({text:t.trim(),edited:true}).catch(e2=>err('Ошибка: '+e2.message));}
     if(a==='pin')db.collection('chats').doc(curChatId).set({pinned:{id:m.id,author:m.author,
-      text:(m.text||'📷 Фото').slice(0,80)}},{merge:true}).then(()=>ok('Закреплено 📌'));
+      text:(m.text||m.audio?'🎤 Голосовое':'📷 Фото').slice(0,80)}},{merge:true}).then(()=>ok('Закреплено 📌'));
     if(a==='del')db.collection('chats').doc(curChatId).collection('messages').doc(id)
-      .update({deleted:true,text:'',img:null,reactions:{}}).catch(e2=>err('Ошибка: '+e2.message));
+      .update({deleted:true,text:'',img:null,audio:null,reactions:{}}).catch(e2=>err('Ошибка: '+e2.message));
   });
 }
 document.addEventListener('click',e=>{const m=document.querySelector('.ctx');
@@ -770,6 +815,16 @@ function createGroupFlow(kind){
 $('btnGroup').onclick=()=>createGroupFlow('group');
 $('btnChannel').onclick=()=>createGroupFlow('channel');
 
+/* ---------- Избранное ---------- */
+$('btnSaved').onclick=()=>{
+  const id='saved__'+myNick;
+  if(!myChats.includes(id))
+    db.collection('users').doc(myUid).update({myChats:FV.arrayUnion(id)}).catch(()=>{});
+  chatMeta[id]={type:'saved',title:'Избранное',peer:myNick,members:[myNick],
+    admins:[myNick],last:'',lastTs:0,unread:0};
+  openChat(id);
+};
+
 async function refreshCurChat(){
   if(!curChatId)return;
   const d=await db.collection('chats').doc(curChatId).get().catch(()=>null);
@@ -836,7 +891,7 @@ function groupSettings(){
 /* ---------- приглашения ---------- */
 function makeInviteLink(){
   if(!curChat)return;
-  if(curChat.type==='private')return err('Только для групп и каналов');
+  if(curChat.type!=='group'&&curChat.type!=='channel')return err('Только для групп и каналов');
   const token=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);
   const link=location.href.split('#')[0]+'#join='+token;
   db.collection('invites').doc(token).set({chatId:curChatId,chatTitle:curChat.title,
@@ -873,11 +928,16 @@ $('btnMenu').onclick=e=>{
   const isPriv=curChat.type==='private',isAdmin=(curChat.admins||[]).includes(myNick);
   const menu=document.createElement('div');menu.className='ctx';menu.style.right='12px';menu.style.top='52px';
   let html='';
-  if(!isPriv)html+='<button data-a="members">👥 '+(curChat.type==='channel'?'Подписчики':'Участники')+'</button>';
-  if(!isPriv&&isAdmin)html+='<button data-a="settings">⚙ Настройки</button>';
-  if(!isPriv)html+='<button data-a="invite">🔗 Ссылка-приглашение</button>';
+  if(!isPriv&&curChat.type!=='saved')
+    html+='<button data-a="members">👥 '+(curChat.type==='channel'?'Подписчики':'Участники')+'</button>';
+  if((curChat.type==='group'||curChat.type==='channel')&&isAdmin)
+    html+='<button data-a="settings">⚙ Настройки</button>';
+  if(curChat.type==='group'||curChat.type==='channel')
+    html+='<button data-a="invite">🔗 Ссылка-приглашение</button>';
+  html+='<button data-a="pinchat">'+(myPinned.includes(curChatId)?'📌 Открепить чат':'📌 Закрепить чат')+'</button>';
+  html+='<button data-a="mute">'+(myMuted.includes(curChatId)?'🔔 Включить уведомления':'🔕 Отключить уведомления')+'</button>';
   html+='<button data-a="find">🔍 Поиск в чате</button>';
-  if(isPriv||isAdmin)html+='<button data-a="clear" class="dg">🗑 Очистить чат</button>';
+  html+='<button data-a="clear" class="dg">🗑 Очистить чат</button>';
   menu.innerHTML=html;
   document.body.appendChild(menu);
   menu.onclick=async ev=>{
@@ -886,6 +946,17 @@ $('btnMenu').onclick=e=>{
     if(a==='settings')groupSettings();
     if(a==='invite')makeInviteLink();
     if(a==='find')$('inpFind').classList.toggle('hidden');
+    if(a==='pinchat'||a==='mute'){
+      const field=a==='pinchat'?'pinnedChats':'mutedChats';
+      const cur=a==='pinchat'?myPinned:myMuted;
+      const has=cur.includes(curChatId);
+      await db.collection('users').doc(myUid).update(
+        has?{[field]:FV.arrayRemove(curChatId)}:{[field]:FV.arrayUnion(curChatId)}
+      ).catch(e2=>err('Ошибка: '+e2.message));
+      const upd=has?cur.filter(x=>x!==curChatId):[...cur,curChatId];
+      if(a==='pinchat')myPinned=upd;else myMuted=upd;
+      ok(has?'Готово':'Применено');renderList();
+    }
     if(a==='clear'){
       if(!confirm('Очистить всю переписку?'))return;
       const s=await db.collection('chats').doc(curChatId).collection('messages').get();
@@ -911,7 +982,7 @@ let callTimer=null,ringTimer=null,connectTimer=null,callSecs=0;
 
 function callPreflight(){
   if(!window.isSecureContext&&!['localhost','127.0.0.1'].includes(location.hostname))
-    return 'Звонки работают только по HTTPS. Сейчас страница открыта как файл или по http. Разместите её на GitHub Pages / Netlify (адрес будет начинаться с https://)';
+    return 'Звонки работают только по HTTPS. Разместите сайт на GitHub Pages';
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
     return 'Браузер не даёт доступ к микрофону. На iPhone используйте Safari, на Android — Chrome';
   if(!window.RTCPeerConnection)return 'Браузер не поддерживает WebRTC';
@@ -928,7 +999,6 @@ function getPeerNick(){
 function fmtSecs(s){
   return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 }
-
 function newPc(){
   const p=new RTCPeerConnection(RTC_CFG);
   p.onconnectionstatechange=()=>{
@@ -949,7 +1019,6 @@ function newPc(){
   };
   return p;
 }
-
 async function startCall(type){
   const pre=callPreflight();if(pre)return err(pre);
   const peer=getPeerNick();
@@ -1015,7 +1084,6 @@ async function startCall(type){
   ringTimer=setTimeout(()=>{if(callInfo&&callRole==='caller')
     endCall('Никто не ответил','📞 Пропущенный звонок');},45000);
 }
-
 function listenIncomingCalls(){
   if(unIncoming)unIncoming();
   unIncoming=db.collection('calls').where('to','==',myNick)
@@ -1028,7 +1096,6 @@ function listenIncomingCalls(){
       incomingCall(ch.doc.id,c);
     }));
 }
-
 function incomingCall(id,c){
   const pre=callPreflight();
   if(pre){db.collection('calls').doc(id).update({status:'declined'}).catch(()=>{});return err(pre);}
@@ -1046,7 +1113,6 @@ function incomingCall(id,c){
     }
   });
 }
-
 async function acceptCall(){
   if(!callInfo||callRole!=='callee')return;
   const info=callInfo;
@@ -1093,7 +1159,6 @@ async function acceptCall(){
       endCall('Не удалось соединиться. Попробуйте ещё раз');
   },30000);
 }
-
 function wireCandidates(colName){
   unCand=db.collection('calls').doc(curCallId).collection(colName)
     .onSnapshot(s=>s.docChanges().forEach(ch=>{
@@ -1109,7 +1174,6 @@ function flushCandidates(){
   candQueue.forEach(c=>pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{}));
   candQueue=[];
 }
-
 function declineOrEnd(){
   if(callRole==='callee'&&!localStream){
     const from=callInfo?callInfo.nick:null;
@@ -1131,7 +1195,6 @@ function toggleCam(){
   const t=localStream.getVideoTracks()[0];
   if(t){t.enabled=!t.enabled;$('btnCam').style.opacity=t.enabled?1:.4;}
 }
-
 function showCallUI(){
   $('callAv').style.background='linear-gradient(135deg,'+avColor(callInfo.nick)+',#4ac3f5)';
   $('callAvInit').textContent=callInfo.nick[0].toUpperCase();
@@ -1183,7 +1246,11 @@ setInterval(()=>{
 
 /* ---------- ввод и отправка ---------- */
 const inp=$('inp');
-inp.addEventListener('input',()=>{inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,120)+'px';sendTyping();});
+inp.addEventListener('input',()=>{
+  inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,120)+'px';
+  sendTyping();
+  if(draftKey)localStorage.setItem('draft_'+draftKey,inp.value);
+});
 inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
 $('btnSend').onclick=send;
 let typingFlag=false,typingTimer=null;
@@ -1199,7 +1266,7 @@ async function pushMessage(fields){
   if(pendingReply){msg.reply={...pendingReply};pendingReply=null;$('replyBar').classList.add('hidden');}
   await db.collection('chats').doc(curChatId).collection('messages').add(msg);
   await db.collection('chats').doc(curChatId).set({
-    lastText:msg.img&&!msg.text?'📷 Фото':(msg.text||''),
+    lastText:msg.img&&!msg.text?'📷 Фото':msg.audio?'🎤 Голосовое':(msg.text||''),
     lastTs:ts,typing:null},{merge:true});
   const others=(curChat.members||[]).filter(n=>n!==myNick);
   const batch=db.batch();
@@ -1209,6 +1276,7 @@ async function pushMessage(fields){
 async function send(){
   const t=inp.value.trim();if(!t||!curChatId)return;
   inp.value='';inp.style.height='auto';
+  if(draftKey)localStorage.removeItem('draft_'+draftKey);
   try{await pushMessage({text:t});}catch(e){err('Не отправилось');inp.value=t;}
   inp.focus();
 }
@@ -1254,29 +1322,30 @@ async function forwardMsg(m){
   const avail=myChats.filter(id=>chatMeta[id]&&id!==curChatId);
   if(!avail.length)return err('Нет других чатов');
   const items=avail.map(id=>'<div class="mItem" data-id="'+id+'">'+
-    (chatMeta[id].type==='private'?avHtml(chatMeta[id].peer):avHtml(chatMeta[id].type==='channel'?'📢':'👥'))+
+    (chatMeta[id].type==='private'?avHtml(chatMeta[id].peer):
+      avHtml(chatMeta[id].type==='channel'?'📢':chatMeta[id].type==='saved'?'🗃':'👥'))+
     '<b>'+esc(chatMeta[id].title)+'</b></div>').join('');
   openModal('<h3>Переслать в…</h3><div class="mList">'+items+'</div>');
   $('modalBox').querySelectorAll('.mItem').forEach(el=>el.onclick=async()=>{
     const id=el.dataset.id;closeModal();
     const target=chatMeta[id];
-    const text=m.img?'📷 Фото':(m.text||'');
+    const text=m.img?'📷 Фото':m.audio?'🎤 Голосовое':(m.text||'');
     const label=target.type==='private'?'➦ Переслано: '+text:'➦ '+curChat.title+': '+text;
     const now=Date.now();lastSentTs=Math.max(lastSentTs,now);
     await db.collection('chats').doc(id).collection('messages')
-      .add({author:myNick,text:label,img:m.img||null,ts:lastSentTs});
+      .add({author:myNick,text:label,img:m.img||null,audio:m.audio||null,dur:m.dur||0,ts:lastSentTs});
     await db.collection('chats').doc(id).set({lastText:'Пересланное сообщение',lastTs:lastSentTs,
       ['unread.'+(target.type==='private'?target.peer:'')]:FV.increment(1)},{merge:true});
     ok('Переслано в «'+target.title+'»');
   });
 }
 
-/* ---------- голосовой ввод ---------- */
+/* ---------- микрофон: тап = речь в текст, удержание = голосовое ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null;
 function micStart(){
   if(!curChatId)return;
-  if(!SR)return err('Голосовой ввод не поддерживается браузером');
+  if(!SR)return err('Речь в текст не поддерживается браузером');
   if(rec)return;
   rec=new SR();rec.lang='ru-RU';rec.interimResults=true;rec.continuous=true;
   const base=inp.value;
@@ -1287,12 +1356,56 @@ function micStart(){
   rec.start();$('btnMic').classList.add('rec');
 }
 function micStop(){if(rec){try{rec.stop();}catch(e){}}}
+
+let vRec=null,vStream=null,vChunks=[],vStart=0,vHoldTimer=null,vHoldFired=false;
+function startVoiceRec(){
+  if(!curChatId)return err('Откройте чат');
+  if(callInfo)return err('Идёт звонок');
+  if(vRec)return;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{
+    vStream=s;
+    vRec=new MediaRecorder(s);
+    vChunks=[];
+    vRec.ondataavailable=e=>{if(e.data.size)vChunks.push(e.data);};
+    vRec.onstop=()=>{
+      const dur=Math.round((Date.now()-vStart)/1000);
+      const blob=new Blob(vChunks,{type:vRec.mimeType||'audio/webm'});
+      vStream.getTracks().forEach(t=>t.stop());vStream=null;vRec=null;
+      $('btnMic').classList.remove('rec');
+      $('inp').placeholder='Сообщение…';
+      if(dur<1)return;
+      const r=new FileReader();
+      r.onload=async ev=>{
+        const b64=ev.target.result;
+        if(b64.length>1200000)return err('Голосовое слишком длинное');
+        try{await pushMessage({text:'',audio:b64,dur});}catch(e){err('Не отправилось');}
+      };
+      r.readAsDataURL(blob);
+    };
+    vRec.start();vStart=Date.now();
+    $('btnMic').classList.add('rec');
+    $('inp').placeholder='🎤 Запись… отпустите для отправки';
+  }).catch(()=>err('Нет доступа к микрофону'));
+}
+function stopVoiceRec(){
+  if(vRec){try{vRec.stop();}catch(e){}}
+  if(vStream){vStream.getTracks().forEach(t=>t.stop());vStream=null;}
+  $('inp').placeholder='Сообщение…';
+}
+function micDown(){vHoldFired=false;
+  vHoldTimer=setTimeout(()=>{vHoldFired=true;startVoiceRec();},500);}
+function micUp(){
+  clearTimeout(vHoldTimer);
+  if(vHoldFired){stopVoiceRec();return;}
+  if(rec){micStop();return;}
+  micStart();
+}
 const micBtn=$('btnMic');
-micBtn.addEventListener('touchstart',e=>{e.preventDefault();micStart();});
-micBtn.addEventListener('touchend',e=>{e.preventDefault();micStop();});
-micBtn.addEventListener('mousedown',micStart);
-micBtn.addEventListener('mouseup',micStop);
-micBtn.addEventListener('mouseleave',micStop);
+micBtn.addEventListener('touchstart',e=>{e.preventDefault();micDown();});
+micBtn.addEventListener('touchend',e=>{e.preventDefault();micUp();});
+micBtn.addEventListener('mousedown',micDown);
+micBtn.addEventListener('mouseup',micUp);
+micBtn.addEventListener('mouseleave',()=>clearTimeout(vHoldTimer));
 micBtn.addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ---------- профиль ---------- */
