@@ -47,7 +47,6 @@
       font-weight:600;font-size:15px;transition:transform .1s;box-shadow:0 4px 16px var(--glow)}
     button:active{transform:scale(.97)}
     .hint{color:var(--mut);font-size:13px;margin-top:15px}
-    .hint a{color:var(--acc);text-decoration:none;font-weight:600;cursor:pointer}
     .spinner{width:38px;height:38px;border:4px solid var(--line);border-top-color:var(--acc);
       border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 12px}
     @keyframes spin{100%{transform:rotate(360deg)}}
@@ -58,8 +57,8 @@
       display:flex;flex-direction:column}
     .sideHead{padding:14px 16px;border-bottom:1px solid var(--line);
       display:flex;justify-content:space-between;align-items:center;font-weight:700}
-    .sideHead .actions{display:flex;gap:8px}
-    .sideHead button{width:auto;padding:7px 12px;font-size:12.5px;border-radius:10px;box-shadow:none}
+    .sideHead .actions{display:flex;gap:6px}
+    .sideHead button{width:auto;padding:7px 10px;font-size:14px;border-radius:10px;box-shadow:none}
     #searchBox{padding:10px 14px 4px}
     #searchBox input{margin:0;padding:10px 14px;border-radius:12px;font-size:14px}
     #list{flex:1;overflow-y:auto;padding:8px}
@@ -74,7 +73,7 @@
       border:2.5px solid var(--bg2);background:var(--mut)}
     .av .dot.on{background:var(--ok)}
     .itemInfo{flex:1;min-width:0}
-    .itemInfo b{display:block;font-size:14.5px}
+    .itemInfo b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .itemInfo span{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;
       overflow:hidden;text-overflow:ellipsis}
     .badge{background:var(--acc);color:#fff;font-size:11px;font-weight:700;
@@ -84,6 +83,7 @@
       box-shadow:none;color:var(--mut);font-size:15px;flex-shrink:0}
     .delContact:hover{background:var(--danger);color:#fff}
     #list .hint{text-align:center;padding:24px}
+    .gicon{font-size:20px}
 
     .chatSec{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
     .chatHead{padding:10px 16px;border-bottom:1px solid var(--line);background:var(--bg2);
@@ -109,19 +109,19 @@
     #msgs .hint{text-align:center;margin:auto}
     .dateSep{align-self:center;font-size:11.5px;color:var(--mut);background:var(--line);
       padding:4px 12px;border-radius:10px;margin:6px 0}
-    .mrow{display:flex;align-items:flex-end;gap:8px;align-self:flex-start;max-width:100%}
-    .mrow.own{align-self:flex-end}
-    .cav{display:none;width:36px;height:36px;border-radius:10px;flex-shrink:0;
-      align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:14px;
-      background:linear-gradient(135deg,var(--acc),var(--acc2))}
     .bub{padding:10px 15px;border-radius:18px;max-width:70%;background:var(--line);
-      line-height:1.45;word-break:break-word;animation:msgIn .22s ease;cursor:pointer}
+      line-height:1.45;word-break:break-word;animation:msgIn .22s ease;cursor:pointer;
+      align-self:flex-start}
     @keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-    .bub.own{color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+    .bub.own{align-self:flex-end;color:#fff;
+      background:linear-gradient(135deg,var(--acc),var(--acc2));border-bottom-right-radius:6px}
+    .bub:not(.own){border-bottom-left-radius:6px}
     .bub.deleted{opacity:.55;font-style:italic}
+    .bub .author{display:block;font-size:12px;font-weight:700;margin-bottom:3px;color:var(--acc2)}
+    .bub.own .author{color:rgba(255,255,255,.9)}
     .bub .replyIn{border-left:3px solid rgba(255,255,255,.6);padding:2px 8px;margin-bottom:5px;
       font-size:12px;opacity:.85;border-radius:4px;background:rgba(0,0,0,.12);
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
     .bub .replyIn b{font-size:11.5px;display:block}
     .tm{display:block;font-size:10.5px;opacity:.75;text-align:right;margin-top:3px}
     .rxRow{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
@@ -164,6 +164,32 @@
       display:flex;gap:4px;box-shadow:0 10px 30px rgba(0,0,0,.4);flex-wrap:wrap;max-width:250px}
     .emojiBar button{width:36px;padding:6px;font-size:18px;background:transparent;box-shadow:none}
     .emojiBar button:hover{background:var(--line)}
+    .readonlyNote{padding:10px;text-align:center;color:var(--mut);font-size:13px;
+      background:var(--bg2);border-top:1px solid var(--line)}
+
+    /* ---------- Модалки ---------- */
+    .modalWrap{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:300;
+      display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+    .modal{background:var(--card);border:1px solid var(--line);border-radius:20px;
+      padding:24px;width:90%;max-width:440px;max-height:82vh;overflow-y:auto;
+      box-shadow:0 24px 60px rgba(0,0,0,.5);animation:rise .25s ease}
+    .modal h3{margin-bottom:16px;font-size:18px;text-align:center}
+    .modal .btnRow{display:flex;gap:10px;margin-top:6px}
+    .modal .btnRow button{padding:11px}
+    .btnSec{background:var(--line) !important;box-shadow:none !important;color:var(--txt) !important}
+    .btnDanger{background:var(--danger) !important}
+    .mList{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow-y:auto;margin-bottom:14px}
+    .mItem{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;
+      background:var(--bg2);border:1px solid var(--line)}
+    .mItem .av{width:34px;height:34px;font-size:13px}
+    .mItem b{font-size:14px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mItem .chk{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex-shrink:0}
+    .mItem.sel .chk{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 4px var(--card)}
+    .mItem .admTag{font-size:11px;color:var(--ok);flex-shrink:0}
+    .mItem .miniBtn{width:auto;padding:6px 10px;font-size:11.5px;border-radius:8px;box-shadow:none;flex-shrink:0}
+    .mItem .miniBtn.r{background:var(--danger)}
+    .inviteBox{background:var(--bg2);border:1px dashed var(--acc);border-radius:12px;
+      padding:12px;font-size:13px;word-break:break-all;margin-bottom:14px;user-select:all}
 
     #callView{position:fixed;inset:0;z-index:500;background:#0b0f1c;
       display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
@@ -185,62 +211,58 @@
       display:flex;align-items:center;justify-content:center;cursor:zoom-out}
     #lightbox img{max-width:94vw;max-height:92vh;border-radius:10px;animation:rise .2s ease}
 
-    /* ---------- Мобильный интерфейс ---------- */
     #mNav,#profileTab{display:none}
     @media(max-width:640px){
       body,#appView{height:100dvh}
       .side{width:100%;padding-bottom:76px}
       #list{padding-bottom:80px}
       .item:active{background:var(--line)}
-
       .chatSec{position:fixed;inset:0;z-index:5;background:#0d0d0d;
         transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
       .chatSec.open{transform:none}
       #backBtn{display:block}
-      #inpFind{display:none}
-      #btnAudio,#btnVideo,#btnFind,.chatHead .av,
-      .chatHead .hcol{display:none}
-      /* Имя по центру шапки */
-      .hTitle{position:absolute;left:56px;right:56px;top:calc(10px + env(safe-area-inset-top));
+      #inpFind,#btnAudio,#btnVideo,#btnFind,.chatHead .av,.chatHead .hcol{display:none}
+      .hTitle{position:absolute;left:56px;right:56px;top:calc(12px + env(safe-area-inset-top));
         text-align:center;font-size:18px;font-weight:600;
         white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
       .chatHead{background:#161616;border-bottom:none;
         padding:calc(14px + env(safe-area-inset-top)) 10px 14px}
       #btnChatMenu{color:#eee;font-size:20px}
-
-      /* Аватарки-квадратики и хвостики как в скриншоте */
-      .cav{display:flex}
-      .mrow{max-width:88%}
-      .mrow .bub{max-width:100%}
-      .mrow:not(.own) .bub{background:#1f1f1f;color:#eee;border-top-left-radius:4px}
-      .mrow.own .bub{border-top-right-radius:4px}
-      .mrow:not(.own) .cav::after{content:'';position:absolute;right:-6px;top:12px;
-        border:5px solid transparent;border-left-color:#1f1f1f}
-      .cav{position:relative}
-      #msgs{padding:14px 12px}
-
-      /* Нижняя панель: микрофон, поле-пилюля, эмодзи, плюс */
+      .bub{max-width:85%}
       .inputBar{background:#161616;border-top:none;gap:8px;align-items:center;
         padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
-      #inp{background:#232323;border:none;color:#eee;border-radius:24px;
-        padding:12px 18px;font-size:16px;order:2}
-      #btnMic{order:1;width:44px;height:44px;border-radius:50%;
-        border:2.5px solid #555;background:transparent;color:#eee;font-size:18px;box-shadow:none}
-      #btnMic.rec{border-color:var(--danger);color:var(--danger)}
-      #btnEmoji{order:3;width:44px;height:44px;border-radius:50%;
-        background:transparent;box-shadow:none;border:none;color:#eee;font-size:22px}
-      #btnAttach{order:4;width:44px;height:44px;border-radius:50%;
-        background:transparent;box-shadow:none;border:none;color:#eee;font-size:22px}
-      #btnSend{order:5;width:44px;height:44px;border-radius:50%;padding:0;font-size:17px}
-      .emojiBar{bottom:76px;right:14px}
-      .bub{max-width:85%}
+      #inp{background:#232323;border:none;color:#eee;border-radius:24px;padding:12px 18px;font-size:16px}
+      #btnMic,#btnEmoji,#btnAttach{width:44px;height:44px;border-radius:50%;
+        background:transparent;box-shadow:none;border:2px solid #555;color:#eee;font-size:18px}
+      #btnEmoji,#btnAttach{border:none;font-size:22px}
+      #btnSend{width:44px;height:44px;border-radius:50%;padding:0;font-size:17px}
+      #mNav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;
+        background:var(--bg2);border-top:1px solid var(--line);
+        padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+      .mnavBtn{width:auto;background:transparent;box-shadow:none;flex:1;
+        display:flex;flex-direction:column;align-items:center;gap:2px;
+        padding:6px;border-radius:12px;font-size:11px;color:var(--mut);font-weight:600}
+      .mnavBtn span{font-size:20px}
+      .mnavBtn.active{color:var(--acc)}
+      #appView.chatOpen #mNav{display:none}
+      #profileTab{position:fixed;inset:0;z-index:15;background:var(--bg);
+        display:none;flex-direction:column;align-items:center;
+        padding:calc(30px + env(safe-area-inset-top)) 24px calc(90px + env(safe-area-inset-bottom));
+        gap:14px;overflow-y:auto}
+      #profileTab.show{display:flex}
+      .pCard{background:var(--card);border:1px solid var(--line);border-radius:22px;
+        padding:28px;display:flex;flex-direction:column;align-items:center;gap:8px;
+        width:100%;max-width:340px;box-shadow:0 16px 40px rgba(0,0,0,.35)}
+      .pCard .av{width:84px;height:84px;font-size:32px}
+      .pBtn{background:var(--card) !important;border:1px solid var(--line) !important;
+        box-shadow:none !important;color:var(--txt) !important;font-weight:600;max-width:340px}
+      .pBtn.red{color:var(--danger) !important;border-color:rgba(255,82,82,.45) !important}
     }
   </style>
 </head>
 <body>
   <div id="errbar"></div>
 
-  <!-- Авторизация -->
   <div id="authView">
     <div class="acard">
       <div class="logo">⚡</div>
@@ -267,18 +289,19 @@
     </div>
   </div>
 
-  <!-- Приложение -->
   <div id="appView">
     <div class="layout">
       <div class="side">
         <div class="sideHead">
           <span>⚡ Azerta</span>
           <div class="actions">
-            <button id="btnTheme" title="Сменить тему">☀</button>
-            <button id="btnAdd">+ Контакт</button>
+            <button id="btnTheme" title="Тема">☀</button>
+            <button id="btnChannel" title="Новый канал">📢</button>
+            <button id="btnGroup" title="Новая группа">👥</button>
+            <button id="btnAdd" title="Контакт">＋</button>
           </div>
         </div>
-        <div id="searchBox"><input id="inpSearch" placeholder="🔍 Поиск контактов..."></div>
+        <div id="searchBox"><input id="inpSearch" placeholder="🔍 Поиск чатов..."></div>
         <div id="list"><div class="hint">Загрузка...</div></div>
       </div>
       <div class="chatSec" id="chatSec">
@@ -291,9 +314,9 @@
           </div>
           <div class="hTitle hidden" id="hTitle"></div>
           <input id="inpFind" class="hidden" placeholder="Поиск в чате...">
-          <button id="btnFind" class="hdrBtn" title="Поиск в чате">🔍</button>
-          <button id="btnAudio" class="hdrBtn" title="Аудиозвонок">📞</button>
-          <button id="btnVideo" class="hdrBtn" title="Видеозвонок">🎥</button>
+          <button id="btnFind" class="hdrBtn" title="Поиск">🔍</button>
+          <button id="btnAudio" class="hdrBtn" title="Звонок">📞</button>
+          <button id="btnVideo" class="hdrBtn" title="Видео">🎥</button>
           <button id="btnChatMenu" class="hdrBtn" title="Ещё">⋯</button>
         </div>
         <div id="pinBanner" class="hidden">
@@ -336,11 +359,10 @@
       </div>
       <button id="pTheme" class="pBtn">☀ Сменить тему</button>
       <button id="pLogout" class="pBtn red">🚪 Выйти из аккаунта</button>
-      <span class="hint">⚡ Azerta · звонки, фото, голос</span>
+      <span class="hint">⚡ Azerta · группы и каналы</span>
     </div>
   </div>
 
-  <!-- Экран звонка -->
   <div id="callView" class="hidden">
     <video id="remoteVid" autoplay playsinline></video>
     <video id="localVid" class="hidden" autoplay playsinline muted></video>
@@ -350,10 +372,10 @@
       <span id="callStatus"></span>
     </div>
     <div class="callBtns">
-      <button id="btnMute" class="hidden" title="Микрофон">🎙</button>
-      <button id="btnCam" class="hidden" title="Камера">📷</button>
-      <button id="btnDecline" class="red" title="Завершить">✕</button>
-      <button id="btnAccept" class="green hidden" title="Принять">✓</button>
+      <button id="btnMute" class="hidden">🎙</button>
+      <button id="btnCam" class="hidden">📷</button>
+      <button id="btnDecline" class="red">✕</button>
+      <button id="btnAccept" class="green hidden">✓</button>
     </div>
   </div>
 
@@ -374,7 +396,6 @@
     const db = firebase.firestore();
     const $ = id => document.getElementById(id);
     const FV = firebase.firestore.FieldValue;
-    const isMobile = () => window.matchMedia('(max-width:640px)').matches;
 
     let errTimer;
     function notify(text, isOk) {
@@ -387,10 +408,12 @@
     const err = t => notify(t, false);
     const ok = t => notify(t, true);
 
-    let myNick = '', curChat = null, curChatId = null;
+    /* Состояние */
+    let myNick = '', myUid = null, curChatId = null, curChat = null;
     let unsubMsgs = null, unsubPeer = null, unsubChat = null, unIncoming = null;
-    let allContacts = [], msgsCache = [], pendingReply = null, pinned = null;
-    let pc = null, localStream = null, remoteStream = null;
+    const chatSubs = {};
+    let myChats = [], msgsCache = [], pendingReply = null, pinned = null;
+    let pc = null, localStream = null;
     let curCallId = null, activeCall = null, callRole = null;
     let answerSet = false, callTimer = null, ringTimer = null;
     let candQueue = [], unCallDoc = null, unCand = null, unIncWatch = null;
@@ -404,12 +427,16 @@
     const COLORS = ['#5b6cff','#a45bff','#ff6b9d','#26c281','#ffa94d','#22d3ee','#f472b6'];
     function avColor(nick) {
       let h = 0;
-      for (const ch of nick) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      for (const ch of String(nick)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
       return COLORS[h % COLORS.length];
     }
     function avHtml(nick, online, dotId) {
       return `<div class="av" style="background:linear-gradient(135deg,${avColor(nick)},#a45bff)">` +
-        `${(nick[0] || '?').toUpperCase()}<span class="dot ${online ? 'on' : ''}" ${dotId ? `id="${dotId}"` : ''}></span></div>`;
+        `${String(nick)[0].toUpperCase()}<span class="dot ${online ? 'on' : ''}" ${dotId ? `id="${dotId}"` : ''}></span></div>`;
+    }
+    function iconAv(kind, title) {
+      const icon = kind === 'channel' ? '📢' : '👥';
+      return `<div class="av gicon" style="background:linear-gradient(135deg,${avColor(title)},#a45bff)">${icon}</div>`;
     }
     const isOnline = ls => ls && Date.now() - ls < 70000;
 
@@ -425,6 +452,7 @@
     const startRing = () => { stopRing(); beep(440,.2); ringInt = setInterval(() => beep(440,.2), 1300); };
     const stopRing = () => { if (ringInt) clearInterval(ringInt); ringInt = null; };
 
+    /* Тема */
     document.documentElement.dataset.theme = localStorage.getItem('azerta-theme') || 'dark';
     $('btnTheme').textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '🌙';
     $('btnTheme').onclick = () => {
@@ -439,6 +467,7 @@
       $('authLoading').classList.toggle('hidden', !isLoading);
     }
 
+    /* Вход / регистрация */
     async function doAuth(reg) {
       const n = (reg ? $('rNick').value : $('aNick').value).trim().toLowerCase();
       const p = reg ? $('rPass').value : $('aPass').value;
@@ -450,7 +479,7 @@
         if (reg) {
           const cred = await auth.createUserWithEmailAndPassword(n + '@azerta.app', p);
           await db.collection('users').doc(cred.user.uid).set({
-            nickname: n, contacts: [], lastSeen: Date.now()
+            nickname: n, contacts: [], myChats: [], lastSeen: Date.now()
           });
         } else {
           await auth.signInWithEmailAndPassword(n + '@azerta.app', p);
@@ -472,6 +501,7 @@
     ['aNick','aPass'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('aBtnL').click(); }));
     ['rNick','rPass','rPass2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('aBtnR').click(); }));
 
+    /* Сессия */
     auth.onAuthStateChanged(async user => {
       if (!user) {
         $('authView').classList.remove('hidden');
@@ -479,6 +509,7 @@
         load(false);
         return;
       }
+      myUid = user.uid;
       load(true);
       const timeout = new Promise((_, rej) =>
         setTimeout(() => rej(new Error('Таймаут подключения. Проверьте правила Firestore')), 10000));
@@ -486,25 +517,20 @@
         const ref = db.collection('users').doc(user.uid);
         const doc = await Promise.race([ref.get(), timeout]);
         myNick = doc.exists ? (doc.data().nickname || user.email.split('@')[0]) : user.email.split('@')[0];
-        if (!doc.exists) await ref.set({ nickname: myNick, contacts: [], lastSeen: Date.now() }).catch(() => {});
+        if (!doc.exists)
+          await ref.set({ nickname: myNick, contacts: [], myChats: [], lastSeen: Date.now() }).catch(() => {});
 
         $('authView').classList.add('hidden');
         $('appView').style.display = 'block';
 
+        /* Мой профиль: контакты, список чатов, онлайн */
         ref.onSnapshot(d => {
           if (!d.exists) return;
-          allContacts = d.data().contacts || [];
-          renderList({});
-          allContacts.forEach(c => {
-            db.collection('chats').doc(chatIdOf(c)).onSnapshot(cd => {
-              const data = cd.exists ? cd.data() : {};
-              renderList({ [c]: {
-                last: data.lastText || '',
-                unread: (data.unread && data.unread[myNick]) || 0,
-                lastSeen: data.lastSeen
-              }});
-            });
-          });
+          const data = d.data();
+          allContacts = data.contacts || [];
+          myChats = data.myChats || [];
+          syncChatSubs();
+          renderList();
         });
 
         const beat = () => ref.update({ lastSeen: Date.now() }).catch(() => {});
@@ -512,6 +538,10 @@
         setInterval(beat, 30000);
 
         listenIncomingCalls();
+
+        /* Вход по приглашению #join=token */
+        const m = location.hash.match(/join=([a-zA-Z0-9]+)/);
+        if (m) handleInvite(m[1]);
       } catch(e) {
         err(e.message);
         await auth.signOut();
@@ -519,42 +549,85 @@
       }
     });
 
-    const chatIdOf = nick => [myNick, nick].sort().join('__');
+    let allContacts = [];
+    const privIdOf = nick => [myNick, nick].sort().join('__');
 
-    const chatMeta = {};
-    function renderList(update) {
-      Object.assign(chatMeta, update);
-      const q = ($('inpSearch').value || '').trim().toLowerCase();
-      const shown = allContacts.filter(c => c.includes(q));
-      $('list').innerHTML = shown.length ? shown.map(c => {
-        const meta = chatMeta[c] || {};
-        return `<div class="item ${curChat === c ? 'active' : ''}" onclick="openChat('${esc(c)}')">` +
-          avHtml(c, isOnline(meta.lastSeen)) +
-          `<div class="itemInfo"><b>@${esc(c)}</b><span>${esc(meta.last || '')}</span></div>` +
-          (meta.unread ? `<div class="badge">${meta.unread}</div>` : '') +
-          `<button class="delContact" onclick="event.stopPropagation();delContact('${esc(c)}')">✕</button></div>`;
-      }).join('') :
-      `<div class="hint">${allContacts.length ? 'Ничего не найдено' : 'Нет контактов.<br>Нажмите «+ Контакт»'}</div>`;
+    /* ---------- Подписки на чаты из списка ---------- */
+    function syncChatSubs() {
+      const want = new Set(myChats);
+      for (const id of Object.keys(chatSubs)) {
+        if (!want.has(id)) { chatSubs[id](); delete chatSubs[id]; delete chatMeta[id]; }
+      }
+      myChats.forEach(id => {
+        if (chatSubs[id]) return;
+        chatSubs[id] = db.collection('chats').doc(id).onSnapshot(d => {
+          if (!d.exists) return;
+          const c = d.data();
+          const isPriv = c.type === 'private';
+          const peer = isPriv ? (c.members || []).find(n => n !== myNick) || '?' : null;
+          chatMeta[id] = {
+            type: c.type || 'private',
+            title: isPriv ? peer : (c.title || 'Чат'),
+            peer: peer,
+            last: c.lastText || '',
+            unread: (c.unread && c.unread[myNick]) || 0,
+            members: c.members || [],
+            admins: c.admins || [],
+            lastSeen: c.lastSeen
+          };
+          renderList();
+        });
+      });
     }
-    $('inpSearch').addEventListener('input', () => renderList({}));
 
-    window.delContact = async nick => {
-      if (!confirm('Удалить контакт @' + nick + '?')) return;
+    /* ---------- Список чатов ---------- */
+    const chatMeta = {};
+    function renderList() {
+      const q = ($('inpSearch').value || '').trim().toLowerCase();
+      const shown = myChats
+        .filter(id => chatMeta[id])
+        .map(id => ({ id, ...chatMeta[id] }))
+        .filter(c => c.title.toLowerCase().includes(q));
+      $('list').innerHTML = shown.length ? shown.map(c => {
+        const av = c.type === 'private'
+          ? avHtml(c.peer || '?', isOnline(c.lastSeen))
+          : iconAv(c.type, c.title);
+        const sub = c.type === 'group'
+          ? (c.members.length) + ' участн. · ' + (c.last || '')
+          : c.type === 'channel'
+          ? 'канал · ' + (c.last || '')
+          : (c.last || '');
+        return `<div class="item ${curChatId === c.id ? 'active' : ''}" onclick="openChat('${c.id}')">` +
+          av +
+          `<div class="itemInfo"><b>${esc(c.title)}</b><span>${esc(sub)}</span></div>` +
+          (c.unread ? `<div class="badge">${c.unread}</div>` : '') +
+          `<button class="delContact" onclick="event.stopPropagation();removeChat('${c.id}')">✕</button></div>`;
+      }).join('') :
+      `<div class="hint">Нет чатов.<br>Добавьте контакт, группу<br>или канал</div>`;
+    }
+    $('inpSearch').addEventListener('input', renderList);
+
+    window.removeChat = async id => {
+      const meta = chatMeta[id];
+      if (!meta) return;
+      if (meta.type !== 'private' && !confirm('Покинуть «' + meta.title + '»?')) return;
       try {
-        await db.collection('users').doc(auth.currentUser.uid).update({ contacts: FV.arrayRemove(nick) });
-        if (curChat === nick) closeChat();
-        ok('Контакт удалён');
+        await db.collection('users').doc(myUid).update({ myChats: FV.arrayRemove(id) });
+        if (meta.type !== 'private') {
+          const upd = { members: FV.arrayRemove(myNick) };
+          if ((meta.admins || []).includes(myNick)) upd.admins = FV.arrayRemove(myNick);
+          await db.collection('chats').doc(id).update(upd).catch(() => {});
+        }
+        if (curChatId === id) closeChat();
+        ok('Удалено из списка');
       } catch(e) { err('Ошибка: ' + (e.message || '')); }
     };
 
-    window.openChat = nick => {
-      curChat = nick; curChatId = chatIdOf(nick);
+    /* ---------- Открытие чата ---------- */
+    window.openChat = async id => {
+      if (chatSubs[id] === undefined) { /* чат может не быть в myChats при первом открытии */ }
+      curChatId = id;
       $('inputBar').style.display = 'flex';
-      $('peerName').textContent = '@' + nick;
-      $('hTitle').textContent = nick;
-      $('hTitle').classList.remove('hidden');
-      $('peerAv').style.background = `linear-gradient(135deg,${avColor(nick)},#a45bff)`;
-      $('peerAv').childNodes[0].textContent = nick[0].toUpperCase();
       $('chatSec').classList.add('open');
       $('appView').classList.add('chatOpen');
       $('profileTab').classList.remove('show');
@@ -562,40 +635,109 @@
       pendingReply = null; hideReply();
       $('msgs').innerHTML = '<div class="hint">Загрузка...</div>';
       $('inpFind').value = ''; $('inpFind').classList.add('hidden');
+      $('btnAudio').classList.remove('hidden');
+      $('btnVideo').classList.remove('hidden');
 
-      const cref = db.collection('chats').doc(curChatId);
-      cref.set({ members: [myNick, nick] }, { merge: true }).catch(() => {});
+      const cref = db.collection('chats').doc(id);
+      let snap;
+      try { snap = await cref.get(); } catch(e) {
+        $('msgs').innerHTML = '<div class="hint">Ошибка доступа. Проверьте правила Firestore</div>';
+        return;
+      }
+
+      if (!snap.exists) {
+        const meta = chatMeta[id];
+        if (meta && meta.type === 'private') {
+          await cref.set({ type: 'private', members: [myNick, meta.peer],
+            unread: {}, lastText: '', lastTs: Date.now() }).catch(() => {});
+          snap = await cref.get();
+        } else { $('msgs').innerHTML = '<div class="hint">Чат не найден</div>'; return; }
+      }
+
+      const c = snap.data();
+      curChat = { id, ...c };
+      const isPriv = c.type === 'private';
+      const isChan = c.type === 'channel';
+      const isAdmin = (c.admins || []).includes(myNick);
+      const peer = isPriv ? (c.members || []).find(n => n !== myNick) : null;
+
+      /* Заголовок */
+      if (isPriv) {
+        $('peerName').textContent = '@' + peer;
+        $('hTitle').textContent = peer;
+        $('peerAv').style.background = `linear-gradient(135deg,${avColor(peer)},#a45bff)`;
+        $('peerAv').childNodes[0].textContent = peer[0].toUpperCase();
+        $('peerAv').classList.remove('hidden');
+        $('peerAv').parentElement.querySelector('.hcol').classList.remove('hidden');
+      } else {
+        $('peerName').textContent = c.title;
+        $('hTitle').textContent = c.title;
+        $('peerAv').classList.add('hidden');
+        $('peerStatus').textContent = isChan
+          ? 'канал · ' + (c.members || []).length + ' подписчиков'
+          : 'группа · ' + (c.members || []).length + ' участн.';
+        $('peerStatus').className = 'sub' + (isOnline(c.lastSeen) ? '' : ' off');
+      }
+
+      /* Канал: писать могут только админы */
+      if (isChan && !isAdmin) {
+        $('inputBar').style.display = 'none';
+        let note = document.querySelector('.readonlyNote');
+        if (!note) {
+          note = document.createElement('div');
+          note.className = 'readonlyNote';
+          note.textContent = '📢 Только администраторы могут писать в канал';
+          $('chatSec').appendChild(note);
+        }
+        note.classList.remove('hidden');
+      } else {
+        $('inputBar').style.display = 'flex';
+        const note = document.querySelector('.readonlyNote');
+        if (note) note.classList.add('hidden');
+      }
+      $('btnMic').classList.toggle('hidden', isChan && !isAdmin);
+
+      /* Записать чат в свой список */
+      await db.collection('users').doc(myUid).update({ myChats: FV.arrayUnion(id) }).catch(() => {});
       cref.set({ ['unread.' + myNick]: 0 }, { merge: true }).catch(() => {});
 
-      db.collection('users').where('nickname', '==', nick).limit(1).get().then(q => {
-        if (q.empty) return;
-        unsubPeer = db.collection('users').doc(q.docs[0].id).onSnapshot(d => {
-          if (!d.exists) return;
-          const on = isOnline(d.data().lastSeen);
-          $('peerDot').className = 'dot' + (on ? ' on' : '');
-          $('peerStatus').textContent = on ? 'онлайн' : 'был(а) недавно';
-          $('peerStatus').className = 'sub' + (on ? '' : ' off');
+      /* Статус собеседника (только личный) */
+      if (unsubPeer) unsubPeer();
+      if (isPriv) {
+        db.collection('users').where('nickname', '==', peer).limit(1).get().then(q => {
+          if (q.empty) return;
+          unsubPeer = db.collection('users').doc(q.docs[0].id).onSnapshot(d => {
+            if (!d.exists) return;
+            const on = isOnline(d.data().lastSeen);
+            $('peerDot').className = 'dot' + (on ? ' on' : '');
+            $('peerStatus').textContent = on ? 'онлайн' : 'был(а) недавно';
+            $('peerStatus').className = 'sub' + (on ? '' : ' off');
+          });
         });
-      });
+      } else {
+        $('peerDot').className = 'dot';
+      }
 
+      /* Документ чата: закреп, «печатает…» */
       unsubChat = cref.onSnapshot(d => {
         if (!d.exists) return;
         const data = d.data();
         pinned = data.pinned || null;
         renderPin();
         const tEl = document.querySelector('.typing');
-        if (data.typing && data.typingTs && data.typing === curChat &&
+        if (data.typing && data.typingTs && data.typing !== myNick &&
             Date.now() - data.typingTs < 4000) {
           if (!tEl) {
             const el = document.createElement('div');
             el.className = 'typing';
-            el.innerHTML = '@' + esc(nick) + ' печатает <i></i><i></i><i></i>';
+            el.innerHTML = '@' + esc(data.typing) + ' печатает <i></i><i></i><i></i>';
             $('msgs').appendChild(el);
             $('msgs').scrollTop = $('msgs').scrollHeight;
           }
         } else if (tEl) tEl.remove();
       });
 
+      /* Сообщения */
       msgsCache = [];
       unsubMsgs = cref.collection('messages').orderBy('ts', 'asc').limit(300).onSnapshot(s => {
         msgsCache = [];
@@ -617,22 +759,27 @@
       });
     };
 
+    /* ---------- Отрисовка сообщений ---------- */
     function renderMessages() {
       const q = ($('inpFind').value || '').trim().toLowerCase();
       const list = q ? msgsCache.filter(m => (m.text || '').toLowerCase().includes(q)) : msgsCache;
       if (!list.length) {
-        $('msgs').innerHTML = `<div class="hint">${q ? 'Совпадений нет' : 'Нет сообщений.<br>Напишите первым 👋'}</div>`;
+        $('msgs').innerHTML = `<div class="hint">${q ? 'Совпадений нет' :
+          (curChat && curChat.type === 'channel' ? 'В канале пока нет постов' : 'Нет сообщений.<br>Напишите первым 👋')}</div>`;
         return;
       }
+      const isGroup = curChat && curChat.type !== 'private';
       let html = '', lastDate = '';
       list.forEach(m => {
         const own = m.author === myNick;
         const dt = m.ts ? new Date(m.ts).toLocaleDateString('ru-RU') : '';
         if (dt && dt !== lastDate) { lastDate = dt; html += `<div class="dateSep">${dt}</div>`; }
         const time = m.ts ? new Date(m.ts).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
-        const read = own ? (m.readBy || []).includes(curChat) : false;
-        const ticks = own ? (read ? ' ✓✓' : ' ✓') : '';
+        const isPriv = curChat && curChat.type === 'private';
+        const read = own ? (m.readBy || []).includes(isPriv ? (curChat.members||[]).find(n=>n!==myNick) : '') : false;
+        const ticks = own && isPriv ? (read ? ' ✓✓' : ' ✓') : '';
         let inner = '';
+        if (isGroup && !own) inner += `<span class="author">@${esc(m.author)}</span>`;
         if (m.reply) inner += `<div class="replyIn" onclick="jumpTo('${m.reply.id}')"><b>↩ @${esc(m.reply.nick)}</b>${esc(m.reply.text)}</div>`;
         if (m.deleted) inner += '<i>Сообщение удалено</i>';
         else {
@@ -643,12 +790,7 @@
         const chips = Object.entries(rx).filter(([, a]) => a.length)
           .map(([e, a]) => `<span class="rx ${a.includes(myNick) ? 'mine' : ''}" data-e="${e}" data-id="${m.id}">${e} ${a.length}</span>`).join('');
         if (chips) inner += `<div class="rxRow">${chips}</div>`;
-        const cav = `<div class="cav" style="background:linear-gradient(135deg,${avColor(m.author)},#a45bff)">${(m.author[0]||'?').toUpperCase()}</div>`;
-        html += `<div class="mrow ${own ? 'own' : ''}">` +
-          (own ? '' : cav) +
-          `<div class="bub ${own ? 'own' : ''}${m.deleted ? ' deleted' : ''}" id="m_${m.id}" data-id="${m.id}">${inner}<span class="tm">${time}${ticks}</span></div>` +
-          (own ? cav : '') +
-          `</div>`;
+        html += `<div class="bub ${own ? 'own' : ''}${m.deleted ? ' deleted' : ''}" id="m_${m.id}" data-id="${m.id}">${inner}<span class="tm">${time}${ticks}</span></div>`;
       });
       $('msgs').innerHTML = html;
       $('msgs').scrollTop = $('msgs').scrollHeight;
@@ -671,11 +813,13 @@
     $('pinClose').onclick = () => db.collection('chats').doc(curChatId).update({ pinned: null }).catch(() => {});
     $('pinBanner').onclick = e => { if (e.target.id !== 'pinClose' && pinned) jumpTo(pinned.id); };
 
+    /* ---------- Контекстное меню сообщения ---------- */
     const REACTIONS = ['❤️','👍','😂','🔥','😢','🎉'];
     function showMenu(id, x, y) {
       const m = msgsCache.find(v => v.id === id);
       if (!m) return;
       const own = m.author === myNick;
+      const isAdmin = curChat && (curChat.admins || []).includes(myNick);
       const menu = document.createElement('div');
       menu.id = 'ctxMenu';
       menu.innerHTML =
@@ -683,7 +827,8 @@
         `<button data-a="reply">↩ Ответить</button>` +
         `<button data-a="copy">📋 Копировать</button>` +
         `<button data-a="fwd">➦ Переслать</button>` +
-        (own && !m.deleted ? `<button data-a="edit">✏️ Редактировать</button><button data-a="pin">📌 Закрепить</button><button data-a="del" class="danger">🗑 Удалить</button>` : '');
+        (own && !m.deleted ? `<button data-a="edit">✏️ Редактировать</button>` : '') +
+        ((own || isAdmin) && !m.deleted ? `<button data-a="pin">📌 Закрепить</button><button data-a="del" class="danger">🗑 Удалить</button>` : '');
       document.body.appendChild(menu);
       menu.style.left = Math.min(x, innerWidth - 210) + 'px';
       menu.style.top = Math.min(y, innerHeight - menu.offsetHeight - 10) + 'px';
@@ -696,23 +841,20 @@
       menu.onclick = e => {
         const a = e.target.dataset.a; if (!a) return;
         menu.remove();
-        if (a === 'reply') { pendingReply = { id: m.id, nick: m.author, text: (m.text || '📷').slice(0, 60) }; showReply(); }
+        if (a === 'reply') { pendingReply = { id: m.id, nick: m.author, text: (m.text || '📷 Фото').slice(0, 60) }; showReply(); }
         if (a === 'copy') navigator.clipboard.writeText(m.text || '').then(() => ok('Скопировано'));
         if (a === 'fwd') forwardMsg(m);
         if (a === 'edit') editMsg(m);
         if (a === 'pin') pinMsg(m);
-        if (a === 'del') {
-          if (confirm('Удалить сообщение?'))
-            db.collection('chats').doc(curChatId).collection('messages').doc(id)
-              .update({ deleted: true, text: '', img: null, reactions: {} }).catch(e2 => err('Ошибка: ' + e2.message));
-        }
+        if (a === 'del')
+          db.collection('chats').doc(curChatId).collection('messages').doc(id)
+            .update({ deleted: true, text: '', img: null, reactions: {} }).catch(e2 => err('Ошибка: ' + e2.message));
       };
     }
     document.addEventListener('click', e => {
       const m = $('ctxMenu');
       if (m && !m.contains(e.target)) m.remove();
     });
-
     $('msgs').addEventListener('contextmenu', e => {
       const b = e.target.closest('.bub');
       if (b) { e.preventDefault(); showMenu(b.dataset.id, e.clientX, e.clientY); }
@@ -748,7 +890,7 @@
       });
     }
     function editMsg(m) {
-      const t = prompt('Изменить сообщение:', m.text);
+      const t = prompt('Изменить:', m.text);
       if (t === null || !t.trim()) return;
       db.collection('chats').doc(curChatId).collection('messages').doc(m.id)
         .update({ text: t.trim(), edited: true }).catch(e => err('Ошибка: ' + e.message));
@@ -759,45 +901,238 @@
         { merge: true }).then(() => ok('Закреплено 📌'));
     }
     async function forwardMsg(m) {
-      const nick = prompt('Переслать кому? (ник):');
-      if (!nick) return;
-      const n = nick.trim().toLowerCase();
-      const q = await db.collection('users').where('nickname', '==', n).limit(1).get();
-      if (q.empty) return err('Пользователь не найден');
-      const cid = chatIdOf(n);
-      await db.collection('chats').doc(cid).collection('messages').add({
-        author: myNick, text: '➦ Переслано от @' + m.author + ': ' + (m.text || '📷 Фото'), ts: Date.now()
+      const avail = myChats.filter(id => chatMeta[id] && id !== curChatId);
+      if (!avail.length) return err('Нет других чатов для пересылки');
+      const items = avail.map(id =>
+        `<div class="mItem" data-id="${id}">${chatMeta[id].type === 'private'
+          ? avHtml(chatMeta[id].peer || '?')
+          : iconAv(chatMeta[id].type, chatMeta[id].title)}<b>${esc(chatMeta[id].title)}</b></div>`).join('');
+      openModal(`<h3>Переслать в…</h3><div class="mList">${items}</div>`);
+      $('modalBox').querySelectorAll('.mItem').forEach(el => {
+        el.onclick = async () => {
+          const id = el.dataset.id;
+          closeModal();
+          const target = chatMeta[id];
+          const text = m.img ? '📷 Фото' : (m.text || '');
+          const label = target.type === 'private' ? '➦ Переслано от @' + m.author + ': ' + text
+            : '➦ @' + m.author + ' → ' + curChat.title + ': ' + text;
+          await db.collection('chats').doc(id).collection('messages')
+            .add({ author: myNick, text: label, img: m.img || null, ts: Date.now() });
+          await db.collection('chats').doc(id).set({ lastText: 'Пересланное сообщение', lastTs: Date.now(),
+            ['unread.' + (target.type === 'private' ? target.peer : '')]: FV.increment(1) }, { merge: true });
+          ok('Переслано в «' + target.title + '»');
+        };
       });
-      await db.collection('chats').doc(cid).set({ lastText: 'Пересланное сообщение', lastTs: Date.now(),
-        ['unread.' + n]: FV.increment(1) }, { merge: true });
-      ok('Переслано @' + n);
     }
 
-    function showChatMenu() {
+    /* ---------- Модалки ---------- */
+    function openModal(html) {
+      closeModal();
+      const w = document.createElement('div');
+      w.className = 'modalWrap';
+      w.id = 'modalWrap';
+      w.innerHTML = `<div class="modal" id="modalBox">${html}</div>`;
+      w.onclick = e => { if (e.target === w) closeModal(); };
+      document.body.appendChild(w);
+    }
+    function closeModal() { const w = $('modalWrap'); if (w) w.remove(); }
+
+    /* ---------- Создание группы / канала ---------- */
+    function createGroupFlow(kind) {
+      const items = allContacts.map(c =>
+        `<div class="mItem" data-n="${esc(c)}">${avHtml(c)}<b>@${esc(c)}</b><div class="chk"></div></div>`).join('');
+      openModal(`<h3>${kind === 'channel' ? 'Новый канал 📢' : 'Новая группа 👥'}</h3>
+        <input id="gTitle" placeholder="${kind === 'channel' ? 'Название канала' : 'Название группы'}" maxlength="50">
+        ${allContacts.length ? `<div class="mList">${items}</div>` : '<p class="hint">Добавьте контакты, чтобы позвать участников</p>'}
+        <div class="btnRow"><button id="gCreate">Создать</button><button class="btnSec" onclick="closeModal()">Отмена</button></div>`);
+      $('modalBox').querySelectorAll('.mItem').forEach(el =>
+        el.onclick = () => el.classList.toggle('sel'));
+      $('gCreate').onclick = async () => {
+        const title = $('gTitle').value.trim();
+        if (!title) return err('Введите название');
+        const chosen = [...$('modalBox').querySelectorAll('.mItem.sel')].map(el => el.dataset.n);
+        const members = [myNick, ...chosen];
+        const ref = db.collection('chats').doc();
+        try {
+          await ref.set({
+            type: kind, title, members, admins: [myNick],
+            unread: {}, lastText: '', lastTs: Date.now(), ts: Date.now()
+          });
+          await db.collection('users').doc(myUid).update({ myChats: FV.arrayUnion(ref.id) });
+          closeModal();
+          ok((kind === 'channel' ? 'Канал' : 'Группа') + ' «' + title + '» создан');
+          openChat(ref.id);
+        } catch(e) { err('Ошибка: ' + (e.message || '')); }
+      };
+    }
+    $('btnGroup').onclick = () => createGroupFlow('group');
+    $('btnChannel').onclick = () => createGroupFlow('channel');
+
+    /* ---------- Участники: список и управление ---------- */
+    async function showMembers() {
       if (!curChat) return;
+      const isChan = curChat.type === 'channel';
+      const isAdmin = (curChat.admins || []).includes(myNick);
+      const members = curChat.members || [];
+      const admins = curChat.admins || [];
+      const rows = members.map(n => {
+        const adm = admins.includes(n);
+        const me = n === myNick;
+        let ctrl = adm ? '<span class="admTag">админ</span>' : '';
+        if (isAdmin && !me) {
+          if (isChan) ctrl += `<button class="miniBtn r" data-a="rm" data-n="${esc(n)}">Убрать</button>`;
+          else {
+            ctrl += (!adm ? `<button class="miniBtn" data-a="mkadm" data-n="${esc(n)}">+ Админ</button>` : '') +
+              `<button class="miniBtn r" data-a="rm" data-n="${esc(n)}">Убрать</button>`;
+          }
+        }
+        return `<div class="mItem">${avHtml(n)}<b>@${esc(n)}</b>${ctrl}</div>`;
+      }).join('');
+      openModal(`<h3>${isChan ? 'Подписчики' : 'Участники'} · ${members.length}</h3>
+        <div class="mList">${rows}</div>
+        ${isAdmin ? `<div class="btnRow">
+          <button id="mAdd">＋ Добавить участника</button>
+        </div>` : ''}`);
+      $('modalBox').querySelectorAll('[data-a]').forEach(btn => {
+        btn.onclick = async e => {
+          e.stopPropagation();
+          const a = btn.dataset.a, n = btn.dataset.n;
+          if (a === 'rm') {
+            await db.collection('chats').doc(curChatId).update({
+              members: FV.arrayRemove(n), admins: FV.arrayRemove(n)
+            }).catch(err2 => err('Ошибка: ' + err2.message));
+            ok('@' + n + ' удалён');
+            refreshCurChat(); showMembers();
+          }
+          if (a === 'mkadm') {
+            await db.collection('chats').doc(curChatId).update({ admins: FV.arrayUnion(n) })
+              .catch(e2 => err('Ошибка: ' + e2.message));
+            ok('@' + n + ' теперь админ');
+            refreshCurChat(); showMembers();
+          }
+        };
+      });
+      const addBtn = $('mAdd');
+      if (addBtn) addBtn.onclick = () => {
+        const avail = allContacts.filter(c => !(curChat.members || []).includes(c));
+        if (!avail.length) return err('Все контакты уже в чате');
+        const items = avail.map(c =>
+          `<div class="mItem" data-n="${esc(c)}">${avHtml(c)}<b>@${esc(c)}</b><div class="chk"></div></div>`).join('');
+        openModal(`<h3>Добавить участников</h3><div class="mList">${items}</div>
+          <div class="btnRow"><button id="mAddGo">Добавить</button>
+          <button class="btnSec" onclick="showMembers()">Назад</button></div>`);
+        $('modalBox').querySelectorAll('.mItem').forEach(el => el.onclick = () => el.classList.toggle('sel'));
+        $('mAddGo').onclick = async () => {
+          const chosen = [...$('modalBox').querySelectorAll('.mItem.sel')].map(el => el.dataset.n);
+          if (!chosen.length) return closeModal();
+          await db.collection('chats').doc(curChatId).update({
+            members: FV.arrayUnion(...chosen)
+          }).catch(e2 => err('Ошибка: ' + e2.message));
+          ok('Добавлено: ' + chosen.length);
+          refreshCurChat(); showMembers();
+        };
+      };
+    }
+
+    async function refreshCurChat() {
+      if (!curChatId) return;
+      const d = await db.collection('chats').doc(curChatId).get().catch(() => null);
+      if (d && d.exists) curChat = { id: curChatId, ...d.data() };
+    }
+
+    /* ---------- Настройки группы ---------- */
+    function groupSettings() {
+      if (!curChat) return;
+      openModal(`<h3>Настройки «${esc(curChat.title)}»</h3>
+        <input id="gNewTitle" value="${esc(curChat.title)}" maxlength="50" placeholder="Название">
+        <div class="btnRow"><button id="gSave">Сохранить</button>
+        <button class="btnSec" onclick="closeModal()">Отмена</button></div>`);
+      $('gSave').onclick = async () => {
+        const t = $('gNewTitle').value.trim();
+        if (!t) return;
+        await db.collection('chats').doc(curChatId).update({ title: t })
+          .catch(e => err('Ошибка: ' + e.message));
+        ok('Название обновлено');
+        refreshCurChat(); closeModal();
+      };
+    }
+
+    /* ---------- Приглашение по ссылке ---------- */
+    function makeInviteLink() {
+      if (!curChat) return;
+      if (curChat.type === 'private') return err('Только для групп и каналов');
+      const token = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+      const link = location.href.split('#')[0] + '#join=' + token;
+      db.collection('invites').doc(token).set({
+        chatId: curChatId, chatTitle: curChat.title, type: curChat.type,
+        createdBy: myNick, expiresAt: Date.now() + 7 * 24 * 3600 * 1000, usesLeft: 50, ts: Date.now()
+      }).then(() => {
+        openModal(`<h3>Ссылка-приглашение</h3>
+          <div class="inviteBox" id="invLink">${link}</div>
+          <p class="hint" style="margin-top:0">Действует 7 дней, до 50 переходов</p>
+          <div class="btnRow"><button id="invCopy">📋 Скопировать</button>
+          <button class="btnSec" onclick="closeModal()">Закрыть</button></div>`);
+        $('invCopy').onclick = () => {
+          navigator.clipboard.writeText(link).then(() => ok('Ссылка скопирована'));
+        };
+      }).catch(e => err('Ошибка: ' + (e.message || '')));
+    }
+
+    async function handleInvite(token) {
+      try {
+        const ref = db.collection('invites').doc(token);
+        const d = await ref.get();
+        if (!d.exists) { err('Приглашение не найдено'); return; }
+        const inv = d.data();
+        if (inv.expiresAt && inv.expiresAt < Date.now()) { err('Ссылка истекла'); return; }
+        if ((inv.usesLeft || 0) <= 0) { err('Лимит переходов исчерпан'); return; }
+        await ref.update({ usesLeft: FV.increment(-1) });
+        await db.collection('users').doc(myUid).update({ myChats: FV.arrayUnion(inv.chatId) });
+        await db.collection('chats').doc(inv.chatId)
+          .update({ members: FV.arrayUnion(myNick) }).catch(() => {});
+        history.replaceState(null, '', location.pathname);
+        ok('Вы присоединились к «' + (inv.chatTitle || 'чату') + '»');
+        openChat(inv.chatId);
+      } catch(e) { err('Ошибка приглашения: ' + (e.message || '')); }
+    }
+
+    /* ---------- Меню чата ---------- */
+    function showChatMenu(x, y) {
+      if (!curChat) return;
+      const isPriv = curChat.type === 'private';
+      const isAdmin = (curChat.admins || []).includes(myNick);
       const menu = document.createElement('div');
       menu.id = 'ctxMenu';
-      menu.style.top = '60px';
       menu.style.right = '10px';
-      menu.innerHTML =
-        `<button data-a="callA">📞 Аудиозвонок</button>` +
-        `<button data-a="callV">🎥 Видеозвонок</button>` +
-        `<button data-a="find">🔍 Поиск в чате</button>` +
-        `<button data-a="clear" class="danger">🗑 Очистить чат</button>`;
+      let html = '';
+      if (isPriv) {
+        html += `<button data-a="callA">📞 Аудиозвонок</button><button data-a="callV">🎥 Видеозвонок</button>`;
+      } else {
+        html += `<button data-a="members">👥 ${curChat.type === 'channel' ? 'Подписчики' : 'Участники'}</button>`;
+        if (isAdmin) html += `<button data-a="settings">⚙ Настройки группы</button>`;
+        html += `<button data-a="invite">🔗 Ссылка-приглашение</button>`;
+      }
+      html += `<button data-a="find">🔍 Поиск в чате</button>`;
+      if (isPriv || isAdmin) html += `<button data-a="clear" class="danger">🗑 Очистить чат</button>`;
+      menu.innerHTML = html;
       document.body.appendChild(menu);
+      menu.style.top = '60px';
       menu.onclick = e => {
         const a = e.target.dataset.a; if (!a) return;
         menu.remove();
         if (a === 'callA') startCall('audio');
         if (a === 'callV') startCall('video');
+        if (a === 'members') showMembers();
+        if (a === 'settings') groupSettings();
+        if (a === 'invite') makeInviteLink();
         if (a === 'find') $('inpFind').classList.toggle('hidden');
         if (a === 'clear') clearChat();
       };
     }
-    $('btnChatMenu').onclick = e => { e.stopPropagation(); showChatMenu(); };
+    $('btnChatMenu').onclick = e => { e.stopPropagation(); showChatMenu(e.clientX, e.clientY); };
 
     async function clearChat() {
-      if (!confirm('Очистить всю переписку с @' + curChat + '?')) return;
+      if (!confirm('Очистить всю переписку?')) return;
       try {
         const s = await db.collection('chats').doc(curChatId).collection('messages').get();
         const batch = db.batch();
@@ -807,6 +1142,7 @@
       } catch(e2) { err('Ошибка: ' + e2.message); }
     }
 
+    /* ---------- Ответ ---------- */
     function showReply() {
       $('replyBar').classList.remove('hidden');
       $('replyTxt').innerHTML = `<b>↩ @${esc(pendingReply.nick)}</b> ${esc(pendingReply.text)}`;
@@ -821,11 +1157,13 @@
       curChat = null; curChatId = null;
       $('inputBar').style.display = 'none';
       $('hTitle').classList.add('hidden');
-      $('peerStatus').textContent = 'выберите чат';
+      const note = document.querySelector('.readonlyNote');
+      if (note) note.classList.add('hidden');
       hideReply(); renderPin();
       [unsubMsgs, unsubPeer, unsubChat].forEach(u => u && u());
     }
 
+    /* ---------- Ввод ---------- */
     const inp = $('inp');
     inp.addEventListener('input', () => {
       inp.style.height = 'auto';
@@ -862,25 +1200,25 @@
       await db.collection('chats').doc(curChatId).collection('messages').add(msg);
       await db.collection('chats').doc(curChatId).set({
         lastText: msg.img && !msg.text ? '📷 Фото' : (msg.text || ''),
-        lastTs: Date.now(), typing: null,
-        ['unread.' + curChat]: FV.increment(1)
+        lastTs: Date.now(), typing: null
       }, { merge: true });
+      const others = (curChat.members || []).filter(n => n !== myNick);
+      const batch = db.batch();
+      others.forEach(n => batch.update(db.collection('chats').doc(curChatId),
+        { ['unread.' + n]: FV.increment(1) }));
+      batch.commit().catch(() => {});
     }
 
     async function send() {
       const t = inp.value.trim();
       if (!t || !curChatId) return;
       inp.value = ''; inp.style.height = 'auto';
-      try {
-        await pushMessage({ text: t });
-      } catch(e) {
-        err('Не отправилось: ' + (e.message || ''));
-        inp.value = t;
-      }
+      try { await pushMessage({ text: t }); }
+      catch(e) { err('Не отправилось: ' + (e.message || '')); inp.value = t; }
       inp.focus();
     }
 
-    /* ---------- Фото через «+» (сжатие в base64) ---------- */
+    /* ---------- Фото ---------- */
     $('btnAttach').onclick = () => $('fileInp').click();
     $('fileInp').onchange = e => {
       const f = e.target.files[0];
@@ -902,12 +1240,12 @@
       img.src = URL.createObjectURL(f);
     };
 
-    /* ---------- Микрофон: удерживай — голос в текст ---------- */
+    /* ---------- Микрофон: голос в текст ---------- */
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     let rec = null;
     function micStart() {
       if (!curChatId) return;
-      if (!SR) return err('Голосовой ввод не поддерживается этим браузером');
+      if (!SR) return err('Голосовой ввод не поддерживается браузером');
       if (rec) return;
       rec = new SR();
       rec.lang = 'ru-RU';
@@ -933,6 +1271,25 @@
     micBtn.addEventListener('mouseleave', micStop);
     micBtn.addEventListener('contextmenu', e => e.preventDefault());
 
+    /* ---------- Добавление контакта ---------- */
+    $('btnAdd').onclick = async () => {
+      const nick = prompt('Введите ник для добавления:');
+      if (!nick) return;
+      const n = nick.trim().toLowerCase();
+      if (n === myNick) return err('Это ваш собственный ник 🙂');
+      try {
+        const q = await db.collection('users').where('nickname', '==', n).limit(1).get();
+        if (q.empty) return err('Пользователь не найден');
+        await db.collection('users').doc(myUid).update({
+          contacts: FV.arrayUnion(n),
+          myChats: FV.arrayUnion(privIdOf(n))
+        });
+        await db.collection('chats').doc(privIdOf(n))
+          .set({ type: 'private', members: [myNick, n], unread: {} }, { merge: true }).catch(() => {});
+        ok('Контакт @' + n + ' добавлен ✨');
+      } catch(e) { err('Ошибка: ' + (e.message || '')); }
+    };
+
     /* ---------- Мобильный интерфейс ---------- */
     document.querySelectorAll('.mnavBtn').forEach(b => {
       b.onclick = () => {
@@ -946,11 +1303,10 @@
         }
       };
     });
-
     function syncProfile() {
       if (!myNick) return;
       $('pAv').style.background = `linear-gradient(135deg,${avColor(myNick)},#a45bff)`;
-      $('pAv').textContent = (myNick[0] || '?').toUpperCase();
+      $('pAv').textContent = myNick[0].toUpperCase();
       $('pNick').textContent = '@' + myNick;
       $('pTheme').textContent =
         document.documentElement.dataset.theme === 'dark' ? '☀ Сменить тему' : '🌙 Сменить тему';
@@ -966,7 +1322,7 @@
     };
 
     /* ================================================================
-       ЗВОНКИ (WebRTC + сигналинг через Firestore)
+       ЗВОНКИ (WebRTC, только личные чаты)
        ================================================================ */
     const RTC_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
@@ -991,7 +1347,6 @@
       };
       return p;
     }
-
     function wireCandidates(colName) {
       unCand = db.collection('calls').doc(curCallId).collection(colName)
         .onSnapshot(s => s.docChanges().forEach(ch => {
@@ -1008,40 +1363,34 @@
       candQueue = [];
     }
 
-    $('btnAudio').onclick = () => startCall('audio');
-    $('btnVideo').onclick = () => startCall('video');
-
     async function startCall(type) {
-      if (!curChat) return;
+      if (!curChat || curChat.type !== 'private') return err('Звонки доступны только в личных чатах');
       if (activeCall) return err('Уже идёт звонок');
       let stream;
       try {
         stream = await navigator.mediaDevices.getUserMedia(
           type === 'video' ? { video: true, audio: true } : { audio: true });
       } catch(e) {
-        return err('Нет доступа к микрофону/камере. Разрешите доступ в браузере.');
+        return err('Нет доступа к микрофону/камере');
       }
       localStream = stream;
       callRole = 'caller';
       answerSet = false; candQueue = [];
-      showCallUI({ nick: curChat, type });
+      showCallUI({ nick: curChat.title.replace('@',''), type });
       $('callStatus').textContent = 'Звоним...';
       startRing();
 
       const ref = db.collection('calls').doc();
       curCallId = ref.id;
-      activeCall = { nick: curChat, type };
+      activeCall = { nick: curChat.title.replace('@',''), type };
 
       pc = newPc();
       stream.getTracks().forEach(t => pc.addTrack(t, stream));
-      pc.ontrack = e => {
-        remoteStream = e.streams[0];
-        $('remoteVid').srcObject = remoteStream;
-      };
+      pc.ontrack = e => { $('remoteVid').srcObject = e.streams[0]; };
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await ref.set({ from: myNick, to: curChat, type, status: 'ringing',
+      await ref.set({ from: myNick, to: curChat.title.replace('@',''), type, status: 'ringing',
         offer: { type: offer.type, sdp: offer.sdp }, ts: Date.now() });
 
       pc.onicecandidate = e => {
@@ -1100,8 +1449,7 @@
         if (!d.exists) return;
         const st = d.data().status;
         if ((st === 'ended' || st === 'declined') && callRole === 'callee' && !localStream) {
-          stopCallUI();
-          stopRing();
+          stopCallUI(); stopRing();
           const by = activeCall; activeCall = null; curCallId = null; callRole = null;
           if (unIncWatch) unIncWatch(); unIncWatch = null;
           if (by) err('Звонок отменён');
@@ -1116,9 +1464,7 @@
       try {
         stream = await navigator.mediaDevices.getUserMedia(
           info.type === 'video' ? { video: true, audio: true } : { audio: true });
-      } catch(e) {
-        return err('Нет доступа к микрофону/камере');
-      }
+      } catch(e) { return err('Нет доступа к микрофону/камере'); }
       localStream = stream;
       stopRing();
       $('btnAccept').classList.add('hidden');
@@ -1130,10 +1476,7 @@
 
       pc = newPc();
       stream.getTracks().forEach(t => pc.addTrack(t, stream));
-      pc.ontrack = e => {
-        remoteStream = e.streams[0];
-        $('remoteVid').srcObject = remoteStream;
-      };
+      pc.ontrack = e => { $('remoteVid').srcObject = e.streams[0]; };
       await pc.setRemoteDescription(new RTCSessionDescription(info.offer));
       const ans = await pc.createAnswer();
       await pc.setLocalDescription(ans);
@@ -1154,11 +1497,8 @@
         const by = activeCall; activeCall = null; curCallId = null; callRole = null;
         if (unIncWatch) { unIncWatch(); unIncWatch = null; }
         if (by) err('Звонок отклонён');
-      } else {
-        endCall('Звонок завершён');
-      }
+      } else endCall('Звонок завершён');
     };
-
     $('btnMute').onclick = () => {
       if (!localStream) return;
       const t = localStream.getAudioTracks()[0];
@@ -1199,7 +1539,7 @@
         db.collection('calls').doc(curCallId).update({ status: 'ended' }).catch(() => {});
       if (localStream) localStream.getTracks().forEach(t => t.stop());
       if (pc) { try { pc.close(); } catch(e) {} }
-      pc = null; localStream = null; remoteStream = null;
+      pc = null; localStream = null;
       answerSet = false; candQueue = [];
       curCallId = null; activeCall = null; callRole = null;
       [unCallDoc, unCand, unIncWatch].forEach(u => u && u());
