@@ -417,7 +417,8 @@ function applySettings(){
   document.documentElement.dataset.theme=t;
   document.documentElement.style.setProperty('--fs',S.fontSize+'px');
   document.documentElement.style.setProperty('--br',S.bubbleRadius+'px');
-  document.documentElement.style.setProperty('--chatbg',S.chatBg?'url('+S.chatBg+')':'none');
+  document.documentElement.style.setProperty('--chatbg',
+    S.chatBg?(S.chatBg.startsWith('data:')?'url('+S.chatBg+')':S.chatBg):'none');
   document.body.classList.toggle('compact',S.compact);
   const meta=document.querySelector('meta[name=theme-color]');
   if(meta)meta.content=t==='light'?'#ffffff':'#17212b';
@@ -456,6 +457,7 @@ const isOnline=ls=>S.showOnline&&ls&&Date.now()-ls<70000;
 const privIdOf=n=>[myNick,n].sort().join('__');
 const fmtDur=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const fmtSecs=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const photoLabel=m=>m.img?(m.text?'📷 '+m.text:'📷 Фото'):null;
 
 function linkify(s){
   return esc(s).replace(/(https?:\/\/[^\s<]+)/g,
@@ -843,7 +845,7 @@ $('msgs').addEventListener('touchmove',e=>{
     const m=msgsCache.find(v=>v.id===swStart.id);
     if(m&&!m.deleted){
       pendingReply={id:m.id,nick:m.author,
-        text:(m.text||(m.audio?'🎤 Голосовое':m.img?'📷 Фото':'')).slice(0,60)};
+        text:(m.text||(m.audio?'🎤 Голосовое':photoLabel(m)||'')).slice(0,60)};
       $('replyBar').classList.remove('hidden');
       $('replyTxt').innerHTML='<b>↩ '+esc(aliasOf(pendingReply.nick))+'</b> '+esc(pendingReply.text);
     }
@@ -873,7 +875,7 @@ function showMsgMenu(id,x,y){
   menu.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.a;menu.remove();
     if(a==='reply'){pendingReply={id:m.id,nick:m.author,
-      text:(m.text||(m.audio?'🎤 Голосовое':'📷 Фото')).slice(0,60)};
+      text:(m.text||(m.audio?'🎤 Голосовое':photoLabel(m)||'')).slice(0,60)};
       $('replyBar').classList.remove('hidden');
       $('replyTxt').innerHTML='<b>↩ '+esc(aliasOf(pendingReply.nick))+'</b> '+esc(pendingReply.text);
       $('inp').focus();}
@@ -886,7 +888,7 @@ function showMsgMenu(id,x,y){
       db.collection('chats').doc(curChatId).collection('messages').doc(id)
         .update({text:t.trim(),edited:true}).catch(e2=>err('Ошибка: '+e2.message));}
     if(a==='pin')db.collection('chats').doc(curChatId).set({pinned:{id:m.id,author:m.author,
-      text:(m.text||(m.audio?'🎤 Голосовое':'📷 Фото')).slice(0,80)}},{merge:true}).then(()=>ok('Закреплено 📌'));
+      text:(m.text||(m.audio?'🎤 Голосовое':photoLabel(m)||'')).slice(0,80)}},{merge:true}).then(()=>ok('Закреплено 📌'));
     if(a==='del')db.collection('chats').doc(curChatId).collection('messages').doc(id)
       .update({deleted:true,text:'',img:null,audio:null,reactions:{}}).catch(e2=>err('Ошибка: '+e2.message));
   });
@@ -1284,8 +1286,9 @@ $('btnSettings').onclick=()=>{
   $('modalBox').querySelectorAll('select').forEach(el=>el.onchange=()=>{
     S[el.dataset.k]=el.dataset.k==='fontSize'||el.dataset.k==='bubbleRadius'?+el.value:el.value;});
   $('modalBox').querySelector('input[type=color]').onchange=e=>{
-    // фон — просто сохраняем цвет как градиент
-    S.chatBg='';applySettings();
+    // фон — генерируем градиент из выбранного цвета
+    S.chatBg='linear-gradient(160deg,'+e.target.value+' 0%,#0e1621 100%)';
+    applySettings();
   };
   $('setSave').onclick=()=>{saveSettings();closeModal();ok('Настройки сохранены');};
 };
@@ -1298,9 +1301,9 @@ inp.addEventListener('input',()=>{
   if(draftKey)localStorage.setItem('draft_'+draftKey,inp.value);
 });
 inp.addEventListener('keydown',e=>{
-  const enter=S.enterBehavior==='enter';
-  if(e.key==='Enter'&&!e.shiftKey&&enter){e.preventDefault();send();}
-  else if(e.key==='Enter'&&e.shiftKey&&!enter){e.preventDefault();send();}
+  if(e.key!=='Enter')return;
+  const wantSend=S.sendOnEnter&&(S.enterBehavior==='enter'?!e.shiftKey:e.shiftKey);
+  if(wantSend){e.preventDefault();send();}
 });
 $('btnSend').onclick=send;
 let typingFlag=false,typingTimer=null;
@@ -1316,12 +1319,15 @@ async function pushMessage(fields){
   if(pendingReply){msg.reply={...pendingReply};pendingReply=null;$('replyBar').classList.add('hidden');}
   await db.collection('chats').doc(curChatId).collection('messages').add(msg);
   await db.collection('chats').doc(curChatId).set({
-    lastText:msg.img&&!msg.text?'📷 Фото':msg.audio?'🎤 Голосовое':(msg.text||''),
+    lastText:msg.img?(msg.text?'📷 '+msg.text.slice(0,60):'📷 Фото'):
+      msg.audio?'🎤 Голосовое':(msg.text||''),
     lastTs:ts,typing:null},{merge:true});
   const others=(curChat.members||[]).filter(n=>n!==myNick);
-  const batch=db.batch();
-  others.forEach(n=>batch.update(db.collection('chats').doc(curChatId),{['unread.'+n]:FV.increment(1)}));
-  batch.commit().catch(()=>{});
+  if(others.length){
+    const upd={};
+    others.forEach(n=>upd['unread.'+n]=FV.increment(1));
+    await db.collection('chats').doc(curChatId).update(upd).catch(()=>{});
+  }
 }
 async function send(){
   const t=inp.value.trim();if(!t||!curChatId)return;
@@ -1337,7 +1343,7 @@ $('fileInp').onchange=e=>{sendPhoto(e.target.files[0]);e.target.value='';};
 function sendPhoto(file){
   if(!file||!curChatId)return;
   const img=new Image();
-  img.onload=async()=>{
+  img.onload=()=>{
     const q=S.mediaQuality||0.7;
     const scale=Math.min(1,800/Math.max(img.width,img.height));
     const c=document.createElement('canvas');
@@ -1346,7 +1352,21 @@ function sendPhoto(file){
     let qq=q,data=c.toDataURL('image/jpeg',qq);
     while(data.length>500000&&qq>.25){qq-=.15;data=c.toDataURL('image/jpeg',qq);}
     if(data.length>900000)return err('Фото слишком большое');
-    try{await pushMessage({text:'',img:data});}catch(e2){err('Не отправилось');}
+    // превью + подпись перед отправкой
+    openModal('<h3>📷 Фото</h3>'+
+      '<img src="'+data+'" alt="превью" style="max-width:100%;max-height:38vh;border-radius:12px;display:block;margin:0 auto 8px">'+
+      '<textarea id="phCap" rows="2" maxlength="500" placeholder="Подпись к фото… (необязательно)" style="margin-top:0"></textarea>'+
+      '<div class="row"><button class="ghost" id="phCancel">Отмена</button>'+
+      '<button class="primary" id="phSend">Отправить</button></div>');
+    $('phCap').focus();
+    $('phCancel').onclick=closeModal;
+    $('phSend').onclick=async()=>{
+      const cap=$('phCap').value.trim();
+      closeModal();
+      try{await pushMessage({text:cap,img:data});}catch(e){err('Не отправилось');}
+    };
+    $('phCap').addEventListener('keydown',e=>{
+      if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('phSend').click();}});
   };
   const r=new FileReader();r.onload=e=>img.src=e.target.result;r.readAsDataURL(file);
 }
@@ -1380,12 +1400,22 @@ async function forwardMsg(m){
   $('modalBox').querySelectorAll('.mItem').forEach(el=>el.onclick=async()=>{
     const id=el.dataset.id;closeModal();
     const target=chatMeta[id];
-    const text=m.img?'📷 Фото':m.audio?'🎤 Голосовое':(m.text||'');
-    const now=Date.now();lastSentTs=Math.max(lastSentTs,now);
-    await db.collection('chats').doc(id).collection('messages')
-      .add({author:myNick,text,img:m.img||null,audio:m.audio||null,dur:m.dur||0,ts:lastSentTs});
-    await db.collection('chats').doc(id).set({lastText:'Пересланное',lastTs:lastSentTs},{merge:true});
-    ok('Переслано');
+    const text=m.text||(m.audio?'🎤 Голосовое':photoLabel(m)||'Пересланное');
+    const now=Date.now();
+    lastSentTs=Math.max(lastSentTs,now);
+    const ts=now<=lastSentTs?lastSentTs+1:now;lastSentTs=ts;
+    try{
+      await db.collection('chats').doc(id).collection('messages')
+        .add({author:myNick,text,img:m.img||null,audio:m.audio||null,dur:m.dur||0,ts});
+      await db.collection('chats').doc(id).set({lastText:text.slice(0,60),lastTs:ts},{merge:true});
+      const others=(target.members||[]).filter(n=>n!==myNick);
+      if(others.length){
+        const upd={};
+        others.forEach(n=>upd['unread.'+n]=FV.increment(1));
+        await db.collection('chats').doc(id).update(upd).catch(()=>{});
+      }
+      ok('Переслано');
+    }catch(e){err('Не отправилось');}
   });
 }
 
@@ -1462,7 +1492,6 @@ const RTC_CFG={iceServers:[
 let pcMap={},localStream=null,curRoomId=null,callRoom=null,callType=null;
 let unRoom=null,unPeerSignals={},callTimer=null,ringTimer=null,callSecs=0;
 let incomingRoom=null,unIncWatch=null;
-const peerNicks=[];
 
 function callPreflight(){
   if(!window.isSecureContext&&!['localhost','127.0.0.1'].includes(location.hostname))
@@ -1509,12 +1538,16 @@ async function startCall(type){
   await ref.set({host:myNick,type,status:'ringing',participants:{[myNick]:{joinedAt:Date.now()}},
     targets:peers,chatId:curChatId,ts:Date.now()});
 
-  // Ждём, пока каждый target присоединится к participants
-  // И инициируем peer connection с каждым ответившим
   unRoom=ref.onSnapshot(d=>{
     if(!d.exists)return;
     const v=d.data();
     if(v.status==='ended'){endCall('Звонок завершён');return;}
+    if(v.status==='declined'&&!localStream!==true&&Object.keys(pcMap).length===0){
+      // все отклонили или никто не ответил
+    }
+    if(v.status==='declined'&&Object.keys(pcMap).length===0){
+      endCall('Звонок отклонён');return;
+    }
     const parts=Object.keys(v.participants||{}).filter(n=>n!==myNick);
     parts.forEach(nick=>{
       if(!pcMap[nick])initPeer(nick,true);
@@ -1534,14 +1567,19 @@ async function startCall(type){
     endCall('Никто не ответил','📞 Пропущенный');},45000);
 }
 
+/* документ сигналов — свой для каждой пары участников,
+   чтобы в групповом звонке offer/answer не перезаписывали друг друга */
+const sigDocFor=nick=>[myNick,nick].sort().join('__');
+
 async function initPeer(nick,isCaller){
   if(pcMap[nick])return;
   const pc=new RTCPeerConnection(RTC_CFG);
   pcMap[nick]=pc;
   const ref=db.collection('calls').doc(curRoomId);
+  const sigRef=ref.collection('signals').doc(sigDocFor(nick));
   pc.onicecandidate=e=>{
-    if(e.candidate)ref.collection('signals').doc(nick).collection(isCaller?'callerC':'calleeC')
-      .add({cand:e.candidate.toJSON(),from:myNick}).catch(()=>{});
+    if(e.candidate)sigRef.collection(isCaller?'callerC':'calleeC')
+      .add({cand:e.candidate.toJSON()}).catch(()=>{});
   };
   pc.ontrack=e=>{
     addVideoTile(nick,e.streams[0]);
@@ -1549,9 +1587,9 @@ async function initPeer(nick,isCaller){
   localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
   addVideoTile(myNick,localStream,true);
 
-  // Слушаем сигналы, адресованные нам
-  const sigCol=ref.collection('signals').doc(myNick).collection(isCaller?'calleeC':'callerC');
-  unPeerSignals[nick]=sigCol.onSnapshot(s=>{
+  // ICE-кандидаты от собеседника
+  const candCol=sigRef.collection(isCaller?'calleeC':'callerC');
+  unPeerSignals[nick]=candCol.onSnapshot(s=>{
     s.docChanges().forEach(ch=>{
       if(ch.type!=='added')return;
       const c=ch.doc.data().cand;
@@ -1562,17 +1600,29 @@ async function initPeer(nick,isCaller){
   if(isCaller){
     const offer=await pc.createOffer();
     await pc.setLocalDescription(offer);
-    await ref.collection('signals').doc(nick).set({offer:{type:offer.type,sdp:offer.sdp},from:myNick},{merge:true});
+    await sigRef.set({offer:{type:offer.type,sdp:offer.sdp},from:myNick,to:nick},{merge:true});
+    // слушаем answer от этого собеседника
+    const un=sigRef.onSnapshot(async d=>{
+      if(!d.exists)return;
+      const v=d.data();
+      if(!v.answer||v.from!==nick||pc.remoteDescription)return;
+      await pc.setRemoteDescription(new RTCSessionDescription(v.answer));
+      un();
+    });
+    unPeerSignals[nick+'_ans']=un;
   }else{
-    // ждём offer
-    const un=ref.collection('signals').doc(myNick).onSnapshot(async d=>{
-      const v=d.data();if(!v||!v.offer||pc.remoteDescription)return;
+    // ждём offer от вызывающего
+    const un=sigRef.onSnapshot(async d=>{
+      if(!d.exists)return;
+      const v=d.data();
+      if(!v.offer||v.to!==myNick||pc.remoteDescription)return;
       await pc.setRemoteDescription(new RTCSessionDescription(v.offer));
       const ans=await pc.createAnswer();
       await pc.setLocalDescription(ans);
-      await ref.collection('signals').doc(nick).set({answer:{type:ans.type,sdp:ans.sdp},from:myNick},{merge:true});
+      await sigRef.set({answer:{type:ans.type,sdp:ans.sdp},from:myNick},{merge:true});
       un();
     });
+    unPeerSignals[nick+'_ans']=un;
   }
   pc.onconnectionstatechange=()=>{
     if(pc.connectionState==='failed'){err('Соединение с '+nick+' не удалось');removeVideoTile(nick);}
@@ -1651,7 +1701,6 @@ async function acceptCall(){
   curRoomId=info.id;
   const ref=db.collection('calls').doc(curRoomId);
   await ref.update({status:'accepted',['participants.'+myNick]:{joinedAt:Date.now()}});
-  // мы callee — инициируем pc со всеми уже присутствующими
   unRoom=ref.onSnapshot(d=>{
     if(!d.exists)return;
     const v=d.data();
