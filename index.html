@@ -150,7 +150,6 @@ input:focus{outline:none;border-color:var(--acc)}
 #inp{flex:1;resize:none;border-radius:21px;padding:11px 17px;margin:0;max-height:120px;font-size:15px;
   background:var(--panel);border:none;color:var(--txt)}
 #inp:focus{outline:none}
-#inp.rec{outline:2px solid var(--danger)}
 .rnd{width:42px;height:42px;border-radius:50%;background:transparent;color:var(--mut);font-size:19px;
   display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .rnd:hover{color:var(--txt)}
@@ -346,7 +345,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 
 let errTimer;
 function notify(t,isOk){const b=$('errbar');clearTimeout(errTimer);b.textContent=t;
-  b.className='show'+(isOk?' ok':'');errTimer=setTimeout(()=>b.classList.remove('show'),isOk?2500:4000);}
+  b.className='show'+(isOk?' ok':'');errTimer=setTimeout(()=>b.classList.remove('show'),isOk?2500:5000);}
 const err=t=>notify(t,false), ok=t=>notify(t,true);
 
 let myUid=null,myNick='',myAvatar=null,curChatId=null,curChat=null;
@@ -541,7 +540,7 @@ async function openChat(id){
     rebindPeerStatus(u||{});
   }else{
     $('peerName').textContent=c.title;
-    $('peerAv').outerHTML=avHtml(isChan?'📢':'👥','peerAv');
+    $('peerAv').outerHTML=avHtml(isChan?'📢':'👥',undefined,undefined,'peerAv');
     $('peerStatus').textContent=(isChan?'канал · ':'группа · ')+(c.members||[]).length;
     $('peerStatus').className='';
   }
@@ -896,17 +895,28 @@ $('btnMenu').onclick=e=>{
 };
 
 /* ================================================================
-   ЗВОНКИ (WebRTC + Firestore как сигнализация)
+   ЗВОНКИ v2 (WebRTC + Firestore как сигнализация)
    ================================================================ */
 const RTC_CFG={iceServers:[
-  {urls:'stun:stun.l.google.com:19302'},
+  {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},
   {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:80?transport=tcp',username:'openrelayproject',credential:'openrelayproject'},
   {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
   {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}
 ]};
 
 let pc=null,localStream=null,curCallId=null,callInfo=null,callRole=null;
-let answerSet=false,candQueue=[],unCallDoc=null,unCand=null,unIncWatch=null,callTimer=null,ringTimer=null;
+let answerSet=false,candQueue=[],outQueue=[],unCallDoc=null,unCand=null,unIncWatch=null;
+let callTimer=null,ringTimer=null,connectTimer=null,callSecs=0;
+
+function callPreflight(){
+  if(!window.isSecureContext&&!['localhost','127.0.0.1'].includes(location.hostname))
+    return 'Звонки работают только по HTTPS. Сейчас страница открыта как файл или по http. Разместите её на GitHub Pages / Netlify (адрес будет начинаться с https://)';
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
+    return 'Браузер не даёт доступ к микрофону. На iPhone используйте Safari, на Android — Chrome';
+  if(!window.RTCPeerConnection)return 'Браузер не поддерживает WebRTC';
+  return null;
+}
 
 $('btnCallA').onclick=()=>startCall('audio');
 $('btnCallV').onclick=()=>startCall('video');
@@ -915,26 +925,175 @@ function getPeerNick(){
   if(!curChat||curChat.type!=='private')return null;
   return (curChat.members||[]).find(n=>n!==myNick)||null;
 }
+function fmtSecs(s){
+  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+
 function newPc(){
   const p=new RTCPeerConnection(RTC_CFG);
   p.onconnectionstatechange=()=>{
     if(!pc)return;
-    if(p.connectionState==='connected'){
-      stopRing();clearTimeout(ringTimer);
+    const st=p.connectionState;
+    if(st==='connected'){
+      stopRing();
+      clearTimeout(ringTimer);clearTimeout(connectTimer);
       $('callStatus').textContent='Соединено';
       $('btnMute').classList.remove('hidden');
       if(callInfo&&callInfo.type==='video')$('btnCam').classList.remove('hidden');
-      let sec=0;clearInterval(callTimer);
-      callTimer=setInterval(()=>{
-        sec++;
-        $('callStatus').textContent='Разговор · '+
-          String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
-      },1000);
+      callSecs=0;clearInterval(callTimer);
+      callTimer=setInterval(()=>{callSecs++;
+        $('callStatus').textContent='Разговор · '+fmtSecs(callSecs);},1000);
     }
-    if(p.connectionState==='failed')endCall('Соединение не удалось. Проверьте интернет');
+    if(st==='disconnected')$('callStatus').textContent='Связь нестабильна…';
+    if(st==='failed')endCall('Соединение не удалось: сети не смогли связаться. Проверьте интернет');
   };
   return p;
 }
+
+async function startCall(type){
+  const pre=callPreflight();if(pre)return err(pre);
+  const peer=getPeerNick();
+  if(!peer)return err('Звонки доступны только в личных чатах');
+  if(callInfo)return err('Уже идёт звонок');
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia(
+      type==='video'?{video:{facingMode:'user'},audio:true}:{audio:true});
+  }catch(e){
+    return err(e.name==='NotAllowedError'?'Доступ к микрофону запрещён. Разрешите его в настройках сайта':'Микрофон недоступен: '+e.name);
+  }
+  localStream=stream;
+  callRole='caller';answerSet=false;candQueue=[];outQueue=[];callSecs=0;
+  callInfo={nick:peer,type};
+  showCallUI();
+  $('callStatus').textContent='Звоним…';
+  startRing();
+
+  const ref=db.collection('calls').doc();
+  curCallId=ref.id;
+  pc=newPc();
+  pc.ontrack=e=>{$('remoteVid').srcObject=e.streams[0];};
+  pc.onicecandidate=e=>{
+    if(e.candidate)outQueue.push(e.candidate.toJSON());
+  };
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+
+  try{
+    const offer=await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await ref.set({from:myNick,to:peer,type,status:'ringing',
+      offer:{type:offer.type,sdp:offer.sdp},ts:Date.now()});
+  }catch(e){return endCall('Ошибка при создании звонка');}
+
+  outQueue.forEach(c=>ref.collection('callerC').add({cand:c}).catch(()=>{}));
+  outQueue.length=0;
+  pc.onicecandidate=e=>{
+    if(e.candidate)ref.collection('callerC').add({cand:e.candidate.toJSON()}).catch(()=>{});
+  };
+  wireCandidates('calleeC');
+
+  unCallDoc=ref.onSnapshot(async d=>{
+    if(!d.exists)return;
+    const s=d.data();
+    if(s.status==='declined'){endCall('Звонок отклонён','📞 Отклонённый звонок');return;}
+    if(s.status==='ended'){endCall('Звонок завершён');return;}
+    if(s.status==='accepted'&&s.answer&&!answerSet){
+      answerSet=true;stopRing();
+      $('callStatus').textContent='Соединяемся…';
+      clearTimeout(connectTimer);
+      connectTimer=setTimeout(()=>{
+        if(pc&&pc.connectionState!=='connected')
+          endCall('Не удалось соединиться. Попробуйте ещё раз');
+      },30000);
+      try{
+        await pc.setRemoteDescription(new RTCSessionDescription(s.answer));
+        flushCandidates();
+      }catch(e2){endCall('Ошибка соединения');}
+    }
+  });
+
+  ringTimer=setTimeout(()=>{if(callInfo&&callRole==='caller')
+    endCall('Никто не ответил','📞 Пропущенный звонок');},45000);
+}
+
+function listenIncomingCalls(){
+  if(unIncoming)unIncoming();
+  unIncoming=db.collection('calls').where('to','==',myNick)
+    .onSnapshot(s=>s.docChanges().forEach(ch=>{
+      if(ch.type!=='added')return;
+      const c=ch.doc.data();
+      if(c.status!=='ringing')return;
+      if(Date.now()-c.ts>60000)return;
+      if(callInfo){ch.doc.ref.update({status:'declined'}).catch(()=>{});return;}
+      incomingCall(ch.doc.id,c);
+    }));
+}
+
+function incomingCall(id,c){
+  const pre=callPreflight();
+  if(pre){db.collection('calls').doc(id).update({status:'declined'}).catch(()=>{});return err(pre);}
+  callInfo={nick:c.from,type:c.type};
+  curCallId=id;callRole='callee';
+  showCallUI();
+  $('callStatus').textContent='Входящий звонок…';
+  $('btnAccept').classList.remove('hidden');
+  startRing();
+  unIncWatch=db.collection('calls').doc(id).onSnapshot(d=>{
+    if(!d.exists)return;
+    const st=d.data().status;
+    if((st==='ended'||st==='declined')&&callRole==='callee'&&!localStream){
+      cleanupCallState();err('Звонок отменён');
+    }
+  });
+}
+
+async function acceptCall(){
+  if(!callInfo||callRole!=='callee')return;
+  const info=callInfo;
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia(
+      info.type==='video'?{video:{facingMode:'user'},audio:true}:{audio:true});
+  }catch(e){
+    return err(e.name==='NotAllowedError'?'Доступ к микрофону запрещён':'Микрофон недоступен: '+e.name);
+  }
+  localStream=stream;
+  stopRing();
+  $('btnAccept').classList.add('hidden');
+  $('callStatus').textContent='Соединяемся…';
+  if(unIncWatch){unIncWatch();unIncWatch=null;}
+
+  const ref=db.collection('calls').doc(curCallId);
+  await ref.update({status:'accepted'});
+
+  pc=newPc();
+  pc.ontrack=e=>{$('remoteVid').srcObject=e.streams[0];};
+  pc.onicecandidate=e=>{
+    if(e.candidate)outQueue.push(e.candidate.toJSON());
+  };
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+
+  const doc=await ref.get();
+  const offer=doc.data().offer;
+  await pc.setRemoteDescription(new RTCSessionDescription(offer));
+  const ans=await pc.createAnswer();
+  await pc.setLocalDescription(ans);
+  await ref.update({answer:{type:ans.type,sdp:ans.sdp}});
+
+  outQueue.forEach(c=>ref.collection('calleeC').add({cand:c}).catch(()=>{}));
+  outQueue.length=0;
+  pc.onicecandidate=e=>{
+    if(e.candidate)ref.collection('calleeC').add({cand:e.candidate.toJSON()}).catch(()=>{});
+  };
+  wireCandidates('callerC');
+  flushCandidates();
+
+  connectTimer=setTimeout(()=>{
+    if(pc&&pc.connectionState!=='connected')
+      endCall('Не удалось соединиться. Попробуйте ещё раз');
+  },30000);
+}
+
 function wireCandidates(colName){
   unCand=db.collection('calls').doc(curCallId).collection(colName)
     .onSnapshot(s=>s.docChanges().forEach(ch=>{
@@ -951,127 +1110,16 @@ function flushCandidates(){
   candQueue=[];
 }
 
-async function startCall(type){
-  const peer=getPeerNick();
-  if(!peer)return err('Звонки доступны только в личных чатах');
-  if(callInfo)return err('Уже идёт звонок');
-  let stream;
-  try{
-    stream=await navigator.mediaDevices.getUserMedia(
-      type==='video'?{video:true,audio:true}:{audio:true});
-  }catch(e){return err('Нет доступа к микрофону/камере. Разрешите доступ в настройках браузера');}
-  localStream=stream;
-  callRole='caller';answerSet=false;candQueue=[];
-  callInfo={nick:peer,type};
-  showCallUI();
-  $('callStatus').textContent='Звоним…';
-  startRing();
-
-  const ref=db.collection('calls').doc();
-  curCallId=ref.id;
-  pc=newPc();
-  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
-  pc.ontrack=e=>{$('remoteVid').srcObject=e.streams[0];};
-
-  const offer=await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  await ref.set({from:myNick,to:peer,type,status:'ringing',
-    offer:{type:offer.type,sdp:offer.sdp},ts:Date.now()});
-
-  pc.onicecandidate=e=>{
-    if(e.candidate)ref.collection('callerC').add({cand:e.candidate.toJSON()}).catch(()=>{});
-  };
-  wireCandidates('calleeC');
-
-  unCallDoc=ref.onSnapshot(async d=>{
-    if(!d.exists)return;
-    const s=d.data();
-    if(s.status==='declined'){endCall('Звонок отклонён');return;}
-    if(s.status==='ended'){endCall('Звонок завершён');return;}
-    if(s.status==='accepted'&&s.answer&&!answerSet){
-      answerSet=true;stopRing();
-      $('callStatus').textContent='Соединяемся…';
-      try{
-        await pc.setRemoteDescription(new RTCSessionDescription(s.answer));
-        flushCandidates();
-      }catch(e2){endCall('Ошибка соединения');}
-    }
-  });
-
-  ringTimer=setTimeout(()=>{if(callInfo&&callRole==='caller')endCall('Никто не ответил');},45000);
-}
-
-function listenIncomingCalls(){
-  if(unIncoming)unIncoming();
-  unIncoming=db.collection('calls')
-    .where('to','==',myNick)
-    .where('status','==','ringing')
-    .onSnapshot(s=>s.docChanges().forEach(ch=>{
-      if(ch.type!=='added')return;
-      const c=ch.doc.data();
-      if(Date.now()-c.ts>60000)return;
-      if(callInfo){ch.doc.ref.update({status:'declined'}).catch(()=>{});return;}
-      incomingCall(ch.doc.id,c);
-    }));
-}
-
-function incomingCall(id,c){
-  callInfo={nick:c.from,type:c.type};
-  curCallId=id;callRole='callee';
-  showCallUI();
-  $('callStatus').textContent='Входящий звонок…';
-  $('btnAccept').classList.remove('hidden');
-  startRing();
-  unIncWatch=db.collection('calls').doc(id).onSnapshot(d=>{
-    if(!d.exists)return;
-    const st=d.data().status;
-    if((st==='ended'||st==='declined')&&callRole==='callee'&&!localStream){
-      const by=callInfo;cleanupCallState();
-      if(by)err('Звонок отменён');
-    }
-  });
-}
-
-async function acceptCall(){
-  if(!callInfo||callRole!=='callee')return;
-  const info=callInfo;
-  let stream;
-  try{
-    stream=await navigator.mediaDevices.getUserMedia(
-      info.type==='video'?{video:true,audio:true}:{audio:true});
-  }catch(e){return err('Нет доступа к микрофону/камере');}
-  localStream=stream;
-  stopRing();
-  $('btnAccept').classList.add('hidden');
-  $('callStatus').textContent='Соединяемся…';
-  if(unIncWatch){unIncWatch();unIncWatch=null;}
-
-  const ref=db.collection('calls').doc(curCallId);
-  await ref.update({status:'accepted'});
-
-  pc=newPc();
-  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
-  pc.ontrack=e=>{$('remoteVid').srcObject=e.streams[0];};
-
-  const doc=await ref.get();
-  const offer=doc.data().offer;
-  await pc.setRemoteDescription(new RTCSessionDescription(offer));
-  const ans=await pc.createAnswer();
-  await pc.setLocalDescription(ans);
-  await ref.update({answer:{type:ans.type,sdp:ans.sdp}});
-
-  pc.onicecandidate=e=>{
-    if(e.candidate)ref.collection('calleeC').add({cand:e.candidate.toJSON()}).catch(()=>{});
-  };
-  wireCandidates('callerC');
-  flushCandidates();
-}
-
 function declineOrEnd(){
   if(callRole==='callee'&&!localStream){
+    const from=callInfo?callInfo.nick:null;
     db.collection('calls').doc(curCallId).update({status:'declined'}).catch(()=>{});
-    cleanupCallState();err('Звонок отклонён');
-  }else endCall('Звонок завершён');
+    cleanupCallState();
+    logCall('📞 Отклонён звонок от @'+(from||''));
+    err('Звонок отклонён');
+  }else{
+    endCall(null,'📞 '+(callInfo&&callInfo.type==='video'?'Видеозвонок':'Аудиозвонок')+' · '+fmtSecs(callSecs));
+  }
 }
 function toggleMute(){
   if(!localStream)return;
@@ -1094,12 +1142,23 @@ function showCallUI(){
   $('btnAccept').classList.add('hidden');
   if(localStream&&callInfo.type==='video')$('localVid').srcObject=localStream;
 }
+async function logCall(text){
+  try{
+    if(!callInfo)return;
+    const cid=privIdOf(callInfo.nick);
+    if(!myChats.includes(cid))return;
+    const now=Date.now();lastSentTs=Math.max(lastSentTs,now);
+    await db.collection('chats').doc(cid).collection('messages').add({author:myNick,text,ts:now});
+    await db.collection('chats').doc(cid).set({lastText:text,lastTs:now},{merge:true});
+  }catch(e){}
+}
 function cleanupCallState(){
-  stopRing();clearTimeout(ringTimer);clearInterval(callTimer);
+  stopRing();
+  clearTimeout(ringTimer);clearTimeout(connectTimer);clearInterval(callTimer);
   if(localStream)localStream.getTracks().forEach(t=>t.stop());
   if(pc){try{pc.close();}catch(e){}}
   pc=null;localStream=null;callInfo=null;callRole=null;curCallId=null;
-  answerSet=false;candQueue=[];
+  answerSet=false;candQueue=[];outQueue=[];
   [unCallDoc,unCand,unIncWatch].forEach(u=>u&&u());
   unCallDoc=null;unCand=null;unIncWatch=null;
   $('callView').classList.add('hidden');
@@ -1107,8 +1166,9 @@ function cleanupCallState(){
   $('btnMute').classList.add('hidden');$('btnCam').classList.add('hidden');
   $('btnMute').textContent='🎙';$('btnCam').style.opacity=1;
 }
-async function endCall(reason){
+async function endCall(reason,logText){
   if(!callInfo&&!curCallId)return;
+  if(logText)await logCall(logText);
   if(curCallId)db.collection('calls').doc(curCallId).update({status:'ended'}).catch(()=>{});
   cleanupCallState();
   if(reason)err(reason);
