@@ -47,6 +47,12 @@ input,textarea,select{width:100%;padding:13px 16px;margin-bottom:11px;border-rad
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
 .primary{width:100%;padding:13px;border-radius:10px;background:var(--acc);color:#fff;font-weight:500;font-size:15px}
 .primary:active{transform:scale(.98)}
+.gbtn{width:100%;padding:12px;border-radius:10px;background:#fff;color:#3c4043;font-weight:500;font-size:15px;
+  display:flex;align-items:center;justify-content:center;gap:10px}
+.gbtn:active{transform:scale(.98)}
+[data-theme="dark"] .gbtn{background:#fff}
+.orline{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12px;margin:4px 0 12px}
+.orline::before,.orline::after{content:'';flex:1;height:1px;background:var(--panel2)}
 .hint{color:var(--mut);font-size:13px;margin-top:14px}
 .hint a{color:var(--acc);cursor:pointer;font-weight:500}
 #appView{display:none;height:100%}
@@ -286,17 +292,29 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
     <div class="logo">⚡</div>
     <h1>Azerta 2.0</h1>
     <p>Группы, каналы, звонки, настройки</p>
+
     <div id="fLogin">
       <input id="aNick" placeholder="Ник" autocapitalize="off" autocomplete="username">
       <input id="aPass" type="password" placeholder="Пароль" autocomplete="current-password">
       <button class="primary" id="aBtnL">Войти</button>
+      <div class="orline">или</div>
+      <button class="gbtn" id="aBtnG">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" alt="">
+        Войти через Google
+      </button>
       <div class="hint">Нет аккаунта? <a id="aToReg">Создать</a></div>
     </div>
+
     <div id="fReg" class="hidden">
       <input id="rNick" placeholder="Ник (3–20, латиница)" autocapitalize="off">
       <input id="rPass" type="password" placeholder="Пароль (от 6 символов)">
       <input id="rPass2" type="password" placeholder="Повторите пароль">
       <button class="primary" id="aBtnR">Создать аккаунт</button>
+      <div class="orline">или</div>
+      <button class="gbtn" id="rBtnG">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" alt="">
+        Регистрация через Google
+      </button>
       <div class="hint">Уже есть? <a id="aToLog">Войти</a></div>
     </div>
   </div>
@@ -396,7 +414,7 @@ const auth=firebase.auth(), db=firebase.firestore(), FV=firebase.firestore.Field
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-/* ================= НАСТРОЙКИ (20+) ================= */
+/* ================= НАСТРОЙКИ ================= */
 const DEFAULT_SETTINGS={
   theme:'dark', fontSize:15, bubbleRadius:14, chatBg:'', compact:false,
   sound:true, vibration:true, ringtone:true, msgPreview:true,
@@ -493,7 +511,7 @@ function msgPing(){beep(600,.08);if(S.vibration&&navigator.vibrate)navigator.vib
 function startRing(){if(!S.ringtone)return;stopRing();beep(440,.2);ringInt=setInterval(()=>beep(440,.2),1300);}
 function stopRing(){if(ringInt)clearInterval(ringInt);ringInt=null;}
 
-/* ================= ВХОД ================= */
+/* ================= ВХОД: НИК+ПАРОЛЬ ================= */
 $('aToReg').onclick=()=>{$('fLogin').classList.add('hidden');$('fReg').classList.remove('hidden');};
 $('aToLog').onclick=()=>{$('fReg').classList.add('hidden');$('fLogin').classList.remove('hidden');};
 async function doAuth(reg){
@@ -523,6 +541,23 @@ $('aBtnR').onclick=()=>doAuth(true);
 ['aNick','aPass'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('aBtnL').click();}));
 ['rNick','rPass','rPass2'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('aBtnR').click();}));
 
+/* ================= ВХОД: GOOGLE ================= */
+async function doGoogleAuth(){
+  const provider=new firebase.auth.GoogleAuthProvider();
+  try{
+    await auth.signInWithPopup(provider);
+    // профиль создаст onAuthStateChanged
+  }catch(e){
+    if(e.code==='auth/popup-closed-by-user')return;
+    if(e.code==='auth/popup-blocked')return err('Браузер заблокировал окно — разрешите всплывающие окна');
+    if(e.code==='auth/operation-not-allowed')return err('Google-вход не включён в консоли Firebase (Authentication → Sign-in method → Google)');
+    if(e.code==='auth/unauthorized-domain')return err('Домен не добавлен: Firebase → Authentication → Settings → Authorized domains');
+    err('Ошибка: '+(e.message||e.code));
+  }
+}
+$('aBtnG').onclick=doGoogleAuth;
+$('rBtnG').onclick=doGoogleAuth;
+
 /* ================= СЕССИЯ ================= */
 let unProfile=null;
 auth.onAuthStateChanged(async user=>{
@@ -533,8 +568,27 @@ auth.onAuthStateChanged(async user=>{
   try{
     const d=await ref.get();
     if(!d.exists){
-      const n=user.email.split('@')[0];
-      await ref.set({nickname:n,displayName:n,bio:'',links:[],contacts:[],myChats:[],lastSeen:Date.now()});
+      // Новый профиль. Для обычной регистрации профиль создаётся сразу,
+      // сюда попадают Google-пользователи и редкие краевые случаи.
+      let n=(user.email||'user').split('@')[0].toLowerCase()
+        .replace(/[^a-z0-9_]/g,'_').slice(0,20)||'user';
+      // ник обязателен и должен быть уникальным
+      while(true){
+        const typed=prompt('Придумайте ник (3–20, латиница, цифры, _):',n);
+        if(typed===null){await auth.signOut();return;}
+        n=typed.trim().toLowerCase();
+        if(!/^[a-z0-9_]{3,20}$/.test(n)){err('Неверный формат ника');continue;}
+        const uq=await db.collection('users').where('nickname','==',n).limit(1).get();
+        if(!uq.empty){err('Ник занят, придумайте другой');continue;}
+        break;
+      }
+      await ref.set({
+        nickname:n,
+        displayName:(user.displayName||n),
+        bio:'',links:[],contacts:[],myChats:[],
+        avatar:(user.photoURL||null),
+        lastSeen:Date.now(),createdAt:Date.now()
+      });
     }
     $('authView').classList.add('hidden');
     $('appView').style.display='block';
@@ -1213,7 +1267,8 @@ function openProfile(){
     '<textarea id="prLinks" rows="2" placeholder="https://…">'+esc((myProfile.links||[]).join('\n'))+'</textarea>'+
     '<div class="row"><button class="ghost" onclick="closeModal()">Отмена</button>'+
     '<button class="primary" id="prSave">Сохранить</button></div>'+
-    '<div style="text-align:center;margin-top:14px"><a id="prChangeNick" style="color:var(--danger);font-size:12.5px;cursor:pointer">Сменить ник</a></div>');
+    '<div style="text-align:center;margin-top:14px"><a id="prChangeNick" style="color:var(--danger);font-size:12.5px;cursor:pointer">Сменить ник</a></div>'+
+    '<div style="text-align:center;margin-top:8px"><a id="prLogout" style="color:var(--mut);font-size:12.5px;cursor:pointer">Выйти из аккаунта</a></div>');
   $('avEdit').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='image/*';
     f.onchange=e2=>{
       const file=e2.target.files[0];if(!file)return;
@@ -1251,6 +1306,10 @@ function openProfile(){
       closeModal();ok('Ник изменён. Перезайдите для применения.');
     }catch(e){err('Ошибка: '+e.message);}
   };
+  $('prLogout').onclick=async()=>{
+    if(!confirm('Выйти из аккаунта?'))return;
+    closeModal();await auth.signOut();
+  };
 }
 
 /* ================= НАСТРОЙКИ ================= */
@@ -1286,7 +1345,6 @@ $('btnSettings').onclick=()=>{
   $('modalBox').querySelectorAll('select').forEach(el=>el.onchange=()=>{
     S[el.dataset.k]=el.dataset.k==='fontSize'||el.dataset.k==='bubbleRadius'?+el.value:el.value;});
   $('modalBox').querySelector('input[type=color]').onchange=e=>{
-    // фон — генерируем градиент из выбранного цвета
     S.chatBg='linear-gradient(160deg,'+e.target.value+' 0%,#0e1621 100%)';
     applySettings();
   };
@@ -1337,7 +1395,7 @@ async function send(){
   inp.focus();
 }
 
-/* ================= ФОТО (без Storage) ================= */
+/* ================= ФОТО (с подписью) ================= */
 $('btnAttach').onclick=()=>$('fileInp').click();
 $('fileInp').onchange=e=>{sendPhoto(e.target.files[0]);e.target.value='';};
 function sendPhoto(file){
@@ -1352,7 +1410,6 @@ function sendPhoto(file){
     let qq=q,data=c.toDataURL('image/jpeg',qq);
     while(data.length>500000&&qq>.25){qq-=.15;data=c.toDataURL('image/jpeg',qq);}
     if(data.length>900000)return err('Фото слишком большое');
-    // превью + подпись перед отправкой
     openModal('<h3>📷 Фото</h3>'+
       '<img src="'+data+'" alt="превью" style="max-width:100%;max-height:38vh;border-radius:12px;display:block;margin:0 auto 8px">'+
       '<textarea id="phCap" rows="2" maxlength="500" placeholder="Подпись к фото… (необязательно)" style="margin-top:0"></textarea>'+
@@ -1542,9 +1599,6 @@ async function startCall(type){
     if(!d.exists)return;
     const v=d.data();
     if(v.status==='ended'){endCall('Звонок завершён');return;}
-    if(v.status==='declined'&&!localStream!==true&&Object.keys(pcMap).length===0){
-      // все отклонили или никто не ответил
-    }
     if(v.status==='declined'&&Object.keys(pcMap).length===0){
       endCall('Звонок отклонён');return;
     }
@@ -1567,8 +1621,7 @@ async function startCall(type){
     endCall('Никто не ответил','📞 Пропущенный');},45000);
 }
 
-/* документ сигналов — свой для каждой пары участников,
-   чтобы в групповом звонке offer/answer не перезаписывали друг друга */
+/* документ сигналов — свой для каждой пары участников */
 const sigDocFor=nick=>[myNick,nick].sort().join('__');
 
 async function initPeer(nick,isCaller){
@@ -1587,7 +1640,6 @@ async function initPeer(nick,isCaller){
   localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
   addVideoTile(myNick,localStream,true);
 
-  // ICE-кандидаты от собеседника
   const candCol=sigRef.collection(isCaller?'calleeC':'callerC');
   unPeerSignals[nick]=candCol.onSnapshot(s=>{
     s.docChanges().forEach(ch=>{
@@ -1601,7 +1653,6 @@ async function initPeer(nick,isCaller){
     const offer=await pc.createOffer();
     await pc.setLocalDescription(offer);
     await sigRef.set({offer:{type:offer.type,sdp:offer.sdp},from:myNick,to:nick},{merge:true});
-    // слушаем answer от этого собеседника
     const un=sigRef.onSnapshot(async d=>{
       if(!d.exists)return;
       const v=d.data();
@@ -1611,7 +1662,6 @@ async function initPeer(nick,isCaller){
     });
     unPeerSignals[nick+'_ans']=un;
   }else{
-    // ждём offer от вызывающего
     const un=sigRef.onSnapshot(async d=>{
       if(!d.exists)return;
       const v=d.data();
