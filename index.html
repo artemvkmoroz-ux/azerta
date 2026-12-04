@@ -63,7 +63,7 @@ input:focus{outline:none;border-color:var(--acc)}
   display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .iconBtn:hover{background:var(--panel);color:var(--txt)}
 #searchBox{padding:0 10px 8px}
-#searchBox input{margin:0;padding:9px 14px;border-radius:20px;font-size:14px;background:var(--panel);border:none}
+#searchBox input{margin:0;padding:9px 14px;border-radius:20px;font-size:14px;background:var(--panel);border:none;color:var(--txt)}
 #list{flex:1;overflow-y:auto;padding:0 6px 12px}
 .item{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:12px;cursor:pointer}
 .item:hover{background:var(--panel)}
@@ -149,6 +149,7 @@ input:focus{outline:none;border-color:var(--acc)}
   background:var(--bg2);border-top:1px solid var(--line);position:relative;z-index:3}
 #inp{flex:1;resize:none;border-radius:21px;padding:11px 17px;margin:0;max-height:120px;font-size:15px;
   background:var(--panel);border:none;color:var(--txt)}
+#inp:focus{outline:none}
 #inp.rec{outline:2px solid var(--danger)}
 .rnd{width:42px;height:42px;border-radius:50%;background:transparent;color:var(--mut);font-size:19px;
   display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -195,6 +196,7 @@ input:focus{outline:none;border-color:var(--acc)}
 .mItem .mb.r{color:var(--danger)}
 .inviteBox{background:var(--bg2);border:1.5px dashed var(--acc);border-radius:12px;padding:12px;
   font-size:12.5px;word-break:break-all;margin:10px 0;user-select:all}
+.lbl{display:block;text-align:left;margin:10px 0 6px 3px;color:var(--mut);font-size:12.5px}
 
 #lightbox{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.93);
   display:flex;align-items:center;justify-content:center;cursor:zoom-out}
@@ -217,8 +219,6 @@ input:focus{outline:none;border-color:var(--acc)}
 .callBtns button:active{transform:scale(.92)}
 .callBtns .red{background:var(--danger)}
 .callBtns .green{background:var(--ok)}
-#acceptCallPulse{animation:accP 1.4s infinite}
-@keyframes accP{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
 
 /* ---------- МОБИЛЬНАЯ ВЕРСИЯ ---------- */
 #backBtn{display:none}
@@ -325,7 +325,7 @@ input:focus{outline:none;border-color:var(--acc)}
   <div class="callBtns">
     <button id="btnMute" class="hidden" onclick="toggleMute()">🎙</button>
     <button id="btnCam" class="hidden" onclick="toggleCam()">📷</button>
-    <button id="btnAccept" class="green hidden" id2="acceptCallPulse" onclick="acceptCall()">✓</button>
+    <button id="btnAccept" class="green hidden" onclick="acceptCall()">✓</button>
     <button id="btnDecline" class="red" onclick="declineOrEnd()">✕</button>
   </div>
 </div>
@@ -365,6 +365,17 @@ function avHtml(nick,online,avatar,id){
 }
 const isOnline=ls=>ls&&Date.now()-ls<70000;
 const privIdOf=n=>[myNick,n].sort().join('__');
+
+/* ---------- имена контактов ---------- */
+const contactsMap={};
+function rebuildContactsMap(){
+  for(const k of Object.keys(contactsMap))delete contactsMap[k];
+  contacts.forEach(c=>{
+    if(typeof c==='object'&&c)contactsMap[c.nick]=c.name||c.nick;
+    else contactsMap[c]=c;
+  });
+}
+const aliasOf=n=>contactsMap[n]||n;
 
 /* ---------- рингтон ---------- */
 let audioCtx=null,ringInt=null;
@@ -426,7 +437,8 @@ auth.onAuthStateChanged(async user=>{
     $('appView').style.display='block';
     syncProfile();
     ref.onSnapshot(s=>{if(!s.exists)return;const v=s.data();
-      contacts=v.contacts||[];myChats=v.myChats||[];myAvatar=v.avatar||null;
+      contacts=v.contacts||[];rebuildContactsMap();
+      myChats=v.myChats||[];myAvatar=v.avatar||null;
       syncChatSubs();renderList();syncProfile();});
     const beat=()=>ref.update({lastSeen:Date.now()}).catch(()=>{});
     beat();setInterval(beat,30000);
@@ -451,7 +463,7 @@ function syncChatSubs(){
       if(!d.exists)return;const c=d.data();
       const isPriv=c.type==='private';
       const peer=isPriv?(c.members||[]).find(n=>n!==myNick)||'?' :null;
-      chatMeta[id]={type:c.type||'private',title:isPriv?peer:(c.title||'Чат'),peer,
+      chatMeta[id]={type:c.type||'private',title:isPriv?aliasOf(peer):(c.title||'Чат'),peer,
         last:c.lastText||'',lastTs:c.lastTs||0,unread:(c.unread&&c.unread[myNick])||0,
         members:c.members||[],admins:c.admins||[]};
       if(isPriv)loadPeerUser(peer);
@@ -484,7 +496,7 @@ function renderList(){
     const u=userCache[c.peer];
     const av=c.type==='private'
       ?avHtml(c.peer,isOnline(u&&u.lastSeen),u&&u.avatar)
-      :avHtml(c.type==='channel'?'📢':'👥'+c.title);
+      :avHtml(c.type==='channel'?'📢':'👥');
     const sub=c.type==='group'?c.members.length+' участн. · '+(c.last||''):
       c.type==='channel'?'канал · '+(c.last||''):(c.last||'');
     return '<div class="item'+(curChatId===c.id?' active':'')+'" data-id="'+c.id+'">'+
@@ -523,13 +535,13 @@ async function openChat(id){
   const peer=isPriv?(c.members||[]).find(n=>n!==myNick):null;
 
   if(isPriv){
-    $('peerName').textContent=peer;
+    $('peerName').textContent=aliasOf(peer);
     const u=userCache[peer];
     $('peerAv').outerHTML=avHtml(peer,false,u&&u.avatar,'peerAv');
     rebindPeerStatus(u||{});
   }else{
     $('peerName').textContent=c.title;
-    $('peerAv').outerHTML=avHtml(isChan?'📢 кан.':'👥 гр.','peerAv');
+    $('peerAv').outerHTML=avHtml(isChan?'📢':'👥','peerAv');
     $('peerStatus').textContent=(isChan?'канал · ':'группа · ')+(c.members||[]).length;
     $('peerStatus').className='';
   }
@@ -603,8 +615,8 @@ function renderMessages(){
     const read=own&&peer?(m.readBy||[]).includes(peer):false;
     const ticks=own&&peer?'<span class="ticks">'+(read?'✓✓':'✓')+'</span>':'';
     let inner='';
-    if(isGroup&&!own)inner+='<span class="who">@'+esc(m.author)+'</span>';
-    if(m.reply)inner+='<div class="rp" data-jump="'+esc(m.reply.id)+'"><b>↩ '+esc(m.reply.nick)+'</b>'+esc(m.reply.text)+'</div>';
+    if(isGroup&&!own)inner+='<span class="who">'+esc(aliasOf(m.author))+'</span>';
+    if(m.reply)inner+='<div class="rp" data-jump="'+esc(m.reply.id)+'"><b>↩ '+esc(aliasOf(m.reply.nick))+'</b>'+esc(m.reply.text)+'</div>';
     if(m.deleted)inner+='<i>Сообщение удалено</i>';
     else{
       if(m.img)inner+='<img class="photo" src="'+m.img+'" alt="фото">';
@@ -674,7 +686,7 @@ function showMsgMenu(id,x,y){
     const a=b.dataset.a;menu.remove();
     if(a==='reply'){pendingReply={id:m.id,nick:m.author,text:(m.text||'📷 Фото').slice(0,60)};
       $('replyBar').classList.remove('hidden');
-      $('replyTxt').innerHTML='<b>↩ '+esc(pendingReply.nick)+'</b> '+esc(pendingReply.text);
+      $('replyTxt').innerHTML='<b>↩ '+esc(aliasOf(pendingReply.nick))+'</b> '+esc(pendingReply.text);
       $('inp').focus();}
     if(a==='copy')navigator.clipboard.writeText(m.text||'').then(()=>ok('Скопировано'));
     if(a==='fwd')forwardMsg(m);
@@ -698,7 +710,7 @@ function toggleReaction(id,emoji){
 $('replyCancel').onclick=()=>{pendingReply=null;$('replyBar').classList.add('hidden');};
 function renderPin(p){pinned=p;const b=$('pinBanner');
   if(p&&p.text){b.classList.remove('hidden');
-    $('pinTxt').innerHTML='<b>'+esc(p.author)+'</b> '+esc(p.text);}
+    $('pinTxt').innerHTML='<b>'+esc(aliasOf(p.author))+'</b> '+esc(p.text);}
   else b.classList.add('hidden');}
 $('pinClose').onclick=()=>db.collection('chats').doc(curChatId).update({pinned:null}).catch(()=>{});
 $('pinBanner').onclick=e=>{if(e.target.id!=='pinClose'&&pinned){
@@ -712,24 +724,31 @@ function openModal(html){closeModal();const w=document.createElement('div');
   w.onclick=e=>{if(e.target===w)closeModal();};document.body.appendChild(w);}
 function closeModal(){const w=$('modalWrap');if(w)w.remove();}
 
-/* ---------- контакты ---------- */
+/* ---------- контакты: ник + имя для отображения ---------- */
 $('btnAdd').onclick=async()=>{
-  const nick=prompt('Введите ник:');if(!nick)return;
+  const nick=prompt('Ник пользователя:');if(!nick)return;
   const n=nick.trim().toLowerCase();
   if(n===myNick)return err('Это ваш ник 🙂');
+  const disp=prompt('Как будет отображаться у вас:');if(disp===null)return;
+  const name=disp.trim()||n;
   try{
     const q=await db.collection('users').where('nickname','==',n).limit(1).get();
     if(q.empty)return err('Пользователь не найден');
-    await db.collection('users').doc(myUid).update({contacts:FV.arrayUnion(n),myChats:FV.arrayUnion(privIdOf(n))});
+    await db.collection('users').doc(myUid).update({
+      contacts:FV.arrayUnion({nick:n,name:name}),
+      myChats:FV.arrayUnion(privIdOf(n))});
     await db.collection('chats').doc(privIdOf(n))
       .set({type:'private',members:[myNick,n],unread:{}},{merge:true}).catch(()=>{});
-    ok('Контакт добавлен ✨');
+    ok('Контакт «'+name+'» добавлен ✨');
   }catch(e){err('Ошибка: '+(e.message||''));}
 };
 
 /* ---------- группы и каналы ---------- */
 function createGroupFlow(kind){
-  const items=contacts.map(c=>'<div class="mItem" data-n="'+esc(c)+'">'+avHtml(c)+'<b>'+esc(c)+'</b><div class="chk"></div></div>').join('');
+  const items=contacts.map(c=>{
+    const nick=typeof c==='object'&&c?c.nick:c;
+    return '<div class="mItem" data-n="'+esc(nick)+'">'+avHtml(nick)+'<b>'+esc(aliasOf(nick))+'</b><div class="chk"></div></div>';
+  }).join('');
   openModal('<h3>'+(kind==='channel'?'Новый канал 📢':'Новая группа 👥')+'</h3>'+
     '<input id="gTitle" placeholder="Название" maxlength="50">'+
     (contacts.length?'<div class="mList">'+items+'</div>':'<p class="hint">Сначала добавьте контакты</p>')+
@@ -768,7 +787,8 @@ function showMembers(){
       if(!isChan&&!adm)ctrl+='<button class="mb" data-a="mkadm" data-n="'+esc(n)+'">+ Админ</button>';
       ctrl+='<button class="mb r" data-a="rm" data-n="'+esc(n)+'">Убрать</button>';
     }
-    return '<div class="mItem" style="cursor:default">'+avHtml(n)+'<b>'+esc(n)+'</b>'+ctrl+'</div>';
+    return '<div class="mItem" style="cursor:default">'+avHtml(n)+
+      '<b>'+esc(aliasOf(n))+' <span style="color:var(--mut);font-weight:400;font-size:12px">@'+esc(n)+'</span></b>'+ctrl+'</div>';
   }).join('');
   openModal('<h3>'+(isChan?'Подписчики':'Участники')+' · '+members.length+'</h3>'+
     '<div class="mList">'+rows+'</div>'+
@@ -784,9 +804,15 @@ function showMembers(){
   });
   const addBtn=$('mAdd');
   if(addBtn)addBtn.onclick=()=>{
-    const avail=contacts.filter(c=>!(curChat.members||[]).includes(c));
+    const avail=contacts.filter(c=>{
+      const nick=typeof c==='object'&&c?c.nick:c;
+      return !(curChat.members||[]).includes(nick);
+    });
     if(!avail.length)return err('Все контакты уже в чате');
-    const items=avail.map(c=>'<div class="mItem" data-n="'+esc(c)+'">'+avHtml(c)+'<b>'+esc(c)+'</b><div class="chk"></div></div>').join('');
+    const items=avail.map(c=>{
+      const nick=typeof c==='object'&&c?c.nick:c;
+      return '<div class="mItem" data-n="'+esc(nick)+'">'+avHtml(nick)+'<b>'+esc(aliasOf(nick))+'</b><div class="chk"></div></div>';
+    }).join('');
     openModal('<h3>Добавить участников</h3><div class="mList">'+items+'</div>'+
       '<div class="row"><button class="primary" id="mAddGo">Добавить</button></div>');
     $('modalBox').querySelectorAll('.mItem').forEach(el=>el.onclick=()=>el.classList.toggle('sel'));
@@ -871,7 +897,6 @@ $('btnMenu').onclick=e=>{
 
 /* ================================================================
    ЗВОНКИ (WebRTC + Firestore как сигнализация)
-   Работают только в личных чатах, между двумя устройствами.
    ================================================================ */
 const RTC_CFG={iceServers:[
   {urls:'stun:stun.l.google.com:19302'},
@@ -890,7 +915,6 @@ function getPeerNick(){
   if(!curChat||curChat.type!=='private')return null;
   return (curChat.members||[]).find(n=>n!==myNick)||null;
 }
-
 function newPc(){
   const p=new RTCPeerConnection(RTC_CFG);
   p.onconnectionstatechange=()=>{
@@ -1063,7 +1087,7 @@ function toggleCam(){
 function showCallUI(){
   $('callAv').style.background='linear-gradient(135deg,'+avColor(callInfo.nick)+',#4ac3f5)';
   $('callAvInit').textContent=callInfo.nick[0].toUpperCase();
-  $('callName').textContent='@'+callInfo.nick;
+  $('callName').textContent=aliasOf(callInfo.nick);
   $('localVid').classList.toggle('hidden',callInfo.type!=='video');
   $('remoteVid').style.opacity=callInfo.type==='video'?1:.06;
   $('callView').classList.remove('hidden');
@@ -1089,7 +1113,6 @@ async function endCall(reason){
   cleanupCallState();
   if(reason)err(reason);
 }
-/* чистка старых звонков */
 setInterval(()=>{
   db.collection('calls').where('ts','<',Date.now()-3600000).get().then(s=>{
     if(!s.size)return;
@@ -1171,7 +1194,7 @@ async function forwardMsg(m){
   const avail=myChats.filter(id=>chatMeta[id]&&id!==curChatId);
   if(!avail.length)return err('Нет других чатов');
   const items=avail.map(id=>'<div class="mItem" data-id="'+id+'">'+
-    (chatMeta[id].type==='private'?avHtml(chatMeta[id].peer):avHtml(chatMeta[id].title))+
+    (chatMeta[id].type==='private'?avHtml(chatMeta[id].peer):avHtml(chatMeta[id].type==='channel'?'📢':'👥'))+
     '<b>'+esc(chatMeta[id].title)+'</b></div>').join('');
   openModal('<h3>Переслать в…</h3><div class="mList">'+items+'</div>');
   $('modalBox').querySelectorAll('.mItem').forEach(el=>el.onclick=async()=>{
