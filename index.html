@@ -47,6 +47,7 @@
       font-weight:600;font-size:15px;transition:transform .1s;box-shadow:0 4px 16px var(--glow)}
     button:active{transform:scale(.97)}
     .hint{color:var(--mut);font-size:13px;margin-top:15px}
+    .hint a{color:var(--acc);text-decoration:none;font-weight:600;cursor:pointer}
     .spinner{width:38px;height:38px;border:4px solid var(--line);border-top-color:var(--acc);
       border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 12px}
     @keyframes spin{100%{transform:rotate(360deg)}}
@@ -167,7 +168,6 @@
     .readonlyNote{padding:10px;text-align:center;color:var(--mut);font-size:13px;
       background:var(--bg2);border-top:1px solid var(--line)}
 
-    /* ---------- Модалки ---------- */
     .modalWrap{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:300;
       display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
     .modal{background:var(--card);border:1px solid var(--line);border-radius:20px;
@@ -177,7 +177,6 @@
     .modal .btnRow{display:flex;gap:10px;margin-top:6px}
     .modal .btnRow button{padding:11px}
     .btnSec{background:var(--line) !important;box-shadow:none !important;color:var(--txt) !important}
-    .btnDanger{background:var(--danger) !important}
     .mList{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow-y:auto;margin-bottom:14px}
     .mItem{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;
       background:var(--bg2);border:1px solid var(--line)}
@@ -412,7 +411,8 @@
     let myNick = '', myUid = null, curChatId = null, curChat = null;
     let unsubMsgs = null, unsubPeer = null, unsubChat = null, unIncoming = null;
     const chatSubs = {};
-    let myChats = [], msgsCache = [], pendingReply = null, pinned = null;
+    let myChats = [], allContacts = [], msgsCache = [], pendingReply = null, pinned = null;
+    let lastSentTs = 0; /* последняя отправленная метка времени — для строгого порядка */
     let pc = null, localStream = null;
     let curCallId = null, activeCall = null, callRole = null;
     let answerSet = false, callTimer = null, ringTimer = null;
@@ -523,7 +523,6 @@
         $('authView').classList.add('hidden');
         $('appView').style.display = 'block';
 
-        /* Мой профиль: контакты, список чатов, онлайн */
         ref.onSnapshot(d => {
           if (!d.exists) return;
           const data = d.data();
@@ -549,7 +548,6 @@
       }
     });
 
-    let allContacts = [];
     const privIdOf = nick => [myNick, nick].sort().join('__');
 
     /* ---------- Подписки на чаты из списка ---------- */
@@ -570,6 +568,7 @@
             title: isPriv ? peer : (c.title || 'Чат'),
             peer: peer,
             last: c.lastText || '',
+            lastTs: c.lastTs || 0,
             unread: (c.unread && c.unread[myNick]) || 0,
             members: c.members || [],
             admins: c.admins || [],
@@ -580,20 +579,21 @@
       });
     }
 
-    /* ---------- Список чатов ---------- */
+    /* ---------- Список чатов (сортировка по времени последнего сообщения) ---------- */
     const chatMeta = {};
     function renderList() {
       const q = ($('inpSearch').value || '').trim().toLowerCase();
       const shown = myChats
         .filter(id => chatMeta[id])
         .map(id => ({ id, ...chatMeta[id] }))
-        .filter(c => c.title.toLowerCase().includes(q));
+        .filter(c => c.title.toLowerCase().includes(q))
+        .sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0));
       $('list').innerHTML = shown.length ? shown.map(c => {
         const av = c.type === 'private'
           ? avHtml(c.peer || '?', isOnline(c.lastSeen))
           : iconAv(c.type, c.title);
         const sub = c.type === 'group'
-          ? (c.members.length) + ' участн. · ' + (c.last || '')
+          ? c.members.length + ' участн. · ' + (c.last || '')
           : c.type === 'channel'
           ? 'канал · ' + (c.last || '')
           : (c.last || '');
@@ -625,7 +625,6 @@
 
     /* ---------- Открытие чата ---------- */
     window.openChat = async id => {
-      if (chatSubs[id] === undefined) { /* чат может не быть в myChats при первом открытии */ }
       curChatId = id;
       $('inputBar').style.display = 'flex';
       $('chatSec').classList.add('open');
@@ -635,8 +634,6 @@
       pendingReply = null; hideReply();
       $('msgs').innerHTML = '<div class="hint">Загрузка...</div>';
       $('inpFind').value = ''; $('inpFind').classList.add('hidden');
-      $('btnAudio').classList.remove('hidden');
-      $('btnVideo').classList.remove('hidden');
 
       const cref = db.collection('chats').doc(id);
       let snap;
@@ -661,14 +658,12 @@
       const isAdmin = (c.admins || []).includes(myNick);
       const peer = isPriv ? (c.members || []).find(n => n !== myNick) : null;
 
-      /* Заголовок */
       if (isPriv) {
         $('peerName').textContent = '@' + peer;
         $('hTitle').textContent = peer;
         $('peerAv').style.background = `linear-gradient(135deg,${avColor(peer)},#a45bff)`;
         $('peerAv').childNodes[0].textContent = peer[0].toUpperCase();
         $('peerAv').classList.remove('hidden');
-        $('peerAv').parentElement.querySelector('.hcol').classList.remove('hidden');
       } else {
         $('peerName').textContent = c.title;
         $('hTitle').textContent = c.title;
@@ -676,7 +671,7 @@
         $('peerStatus').textContent = isChan
           ? 'канал · ' + (c.members || []).length + ' подписчиков'
           : 'группа · ' + (c.members || []).length + ' участн.';
-        $('peerStatus').className = 'sub' + (isOnline(c.lastSeen) ? '' : ' off');
+        $('peerStatus').className = 'sub off';
       }
 
       /* Канал: писать могут только админы */
@@ -695,13 +690,10 @@
         const note = document.querySelector('.readonlyNote');
         if (note) note.classList.add('hidden');
       }
-      $('btnMic').classList.toggle('hidden', isChan && !isAdmin);
 
-      /* Записать чат в свой список */
       await db.collection('users').doc(myUid).update({ myChats: FV.arrayUnion(id) }).catch(() => {});
       cref.set({ ['unread.' + myNick]: 0 }, { merge: true }).catch(() => {});
 
-      /* Статус собеседника (только личный) */
       if (unsubPeer) unsubPeer();
       if (isPriv) {
         db.collection('users').where('nickname', '==', peer).limit(1).get().then(q => {
@@ -718,7 +710,6 @@
         $('peerDot').className = 'dot';
       }
 
-      /* Документ чата: закреп, «печатает…» */
       unsubChat = cref.onSnapshot(d => {
         if (!d.exists) return;
         const data = d.data();
@@ -737,7 +728,6 @@
         } else if (tEl) tEl.remove();
       });
 
-      /* Сообщения */
       msgsCache = [];
       unsubMsgs = cref.collection('messages').orderBy('ts', 'asc').limit(300).onSnapshot(s => {
         msgsCache = [];
@@ -769,14 +759,15 @@
         return;
       }
       const isGroup = curChat && curChat.type !== 'private';
+      const isPriv = curChat && curChat.type === 'private';
+      const peer = isPriv ? (curChat.members || []).find(n => n !== myNick) : null;
       let html = '', lastDate = '';
       list.forEach(m => {
         const own = m.author === myNick;
         const dt = m.ts ? new Date(m.ts).toLocaleDateString('ru-RU') : '';
         if (dt && dt !== lastDate) { lastDate = dt; html += `<div class="dateSep">${dt}</div>`; }
         const time = m.ts ? new Date(m.ts).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' }) : '';
-        const isPriv = curChat && curChat.type === 'private';
-        const read = own ? (m.readBy || []).includes(isPriv ? (curChat.members||[]).find(n=>n!==myNick) : '') : false;
+        const read = own && isPriv ? (m.readBy || []).includes(peer) : false;
         const ticks = own && isPriv ? (read ? ' ✓✓' : ' ✓') : '';
         let inner = '';
         if (isGroup && !own) inner += `<span class="author">@${esc(m.author)}</span>`;
@@ -968,7 +959,7 @@
     $('btnGroup').onclick = () => createGroupFlow('group');
     $('btnChannel').onclick = () => createGroupFlow('channel');
 
-    /* ---------- Участники: список и управление ---------- */
+    /* ---------- Участники ---------- */
     async function showMembers() {
       if (!curChat) return;
       const isChan = curChat.type === 'channel';
@@ -990,9 +981,7 @@
       }).join('');
       openModal(`<h3>${isChan ? 'Подписчики' : 'Участники'} · ${members.length}</h3>
         <div class="mList">${rows}</div>
-        ${isAdmin ? `<div class="btnRow">
-          <button id="mAdd">＋ Добавить участника</button>
-        </div>` : ''}`);
+        ${isAdmin ? `<div class="btnRow"><button id="mAdd">＋ Добавить участника</button></div>` : ''}`);
       $('modalBox').querySelectorAll('[data-a]').forEach(btn => {
         btn.onclick = async e => {
           e.stopPropagation();
@@ -1000,15 +989,15 @@
           if (a === 'rm') {
             await db.collection('chats').doc(curChatId).update({
               members: FV.arrayRemove(n), admins: FV.arrayRemove(n)
-            }).catch(err2 => err('Ошибка: ' + err2.message));
+            }).catch(e2 => err('Ошибка: ' + e2.message));
             ok('@' + n + ' удалён');
-            refreshCurChat(); showMembers();
+            await refreshCurChat(); showMembers();
           }
           if (a === 'mkadm') {
             await db.collection('chats').doc(curChatId).update({ admins: FV.arrayUnion(n) })
               .catch(e2 => err('Ошибка: ' + e2.message));
             ok('@' + n + ' теперь админ');
-            refreshCurChat(); showMembers();
+            await refreshCurChat(); showMembers();
           }
         };
       });
@@ -1020,7 +1009,7 @@
           `<div class="mItem" data-n="${esc(c)}">${avHtml(c)}<b>@${esc(c)}</b><div class="chk"></div></div>`).join('');
         openModal(`<h3>Добавить участников</h3><div class="mList">${items}</div>
           <div class="btnRow"><button id="mAddGo">Добавить</button>
-          <button class="btnSec" onclick="showMembers()">Назад</button></div>`);
+          <button class="btnSec" onclick="closeModal()">Назад</button></div>`);
         $('modalBox').querySelectorAll('.mItem').forEach(el => el.onclick = () => el.classList.toggle('sel'));
         $('mAddGo').onclick = async () => {
           const chosen = [...$('modalBox').querySelectorAll('.mItem.sel')].map(el => el.dataset.n);
@@ -1029,7 +1018,7 @@
             members: FV.arrayUnion(...chosen)
           }).catch(e2 => err('Ошибка: ' + e2.message));
           ok('Добавлено: ' + chosen.length);
-          refreshCurChat(); showMembers();
+          await refreshCurChat(); showMembers();
         };
       };
     }
@@ -1053,7 +1042,7 @@
         await db.collection('chats').doc(curChatId).update({ title: t })
           .catch(e => err('Ошибка: ' + e.message));
         ok('Название обновлено');
-        refreshCurChat(); closeModal();
+        await refreshCurChat(); closeModal();
       };
     }
 
@@ -1194,13 +1183,23 @@
       typingTimer = setTimeout(() => { typingFlag = false; }, 2000);
     }
 
+    /* ================================================================
+       ОТПРАВКА СООБЩЕНИЙ
+       Строго возрастающая метка времени: новое сообщение всегда
+       минимум на 1 мс позже предыдущего, порядок не ломается
+       даже при быстрой отправке подряд.
+       ================================================================ */
     async function pushMessage(fields) {
-      const msg = { author: myNick, ts: Date.now(), ...fields };
+      const now = Date.now();
+      const ts = now <= lastSentTs ? lastSentTs + 1 : now;
+      lastSentTs = ts;
+
+      const msg = { author: myNick, ts, ...fields };
       if (pendingReply) { msg.reply = { ...pendingReply }; hideReply(); }
       await db.collection('chats').doc(curChatId).collection('messages').add(msg);
       await db.collection('chats').doc(curChatId).set({
         lastText: msg.img && !msg.text ? '📷 Фото' : (msg.text || ''),
-        lastTs: Date.now(), typing: null
+        lastTs: ts, typing: null
       }, { merge: true });
       const others = (curChat.members || []).filter(n => n !== myNick);
       const batch = db.batch();
@@ -1376,13 +1375,14 @@
       localStream = stream;
       callRole = 'caller';
       answerSet = false; candQueue = [];
-      showCallUI({ nick: curChat.title.replace('@',''), type });
+      const nick = curChat.title.replace('@','');
+      showCallUI({ nick, type });
       $('callStatus').textContent = 'Звоним...';
       startRing();
 
       const ref = db.collection('calls').doc();
       curCallId = ref.id;
-      activeCall = { nick: curChat.title.replace('@',''), type };
+      activeCall = { nick, type };
 
       pc = newPc();
       stream.getTracks().forEach(t => pc.addTrack(t, stream));
@@ -1390,7 +1390,7 @@
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await ref.set({ from: myNick, to: curChat.title.replace('@',''), type, status: 'ringing',
+      await ref.set({ from: myNick, to: nick, type, status: 'ringing',
         offer: { type: offer.type, sdp: offer.sdp }, ts: Date.now() });
 
       pc.onicecandidate = e => {
