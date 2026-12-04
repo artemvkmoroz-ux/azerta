@@ -49,9 +49,6 @@ input:focus{outline:none;border-color:var(--acc)}
 .primary:active{transform:scale(.98)}
 .hint{color:var(--mut);font-size:13px;margin-top:14px}
 .hint a{color:var(--acc);cursor:pointer;font-weight:500}
-.spin{width:36px;height:36px;border:3px solid var(--panel2);border-top-color:var(--acc);
-  border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 10px}
-@keyframes sp{100%{transform:rotate(360deg)}}
 
 /* ---------- КАРКАС ---------- */
 #appView{display:none;height:100%}
@@ -92,8 +89,6 @@ input:focus{outline:none;border-color:var(--acc)}
 
 /* ---------- ЧАТ ---------- */
 .chatSec{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
-.chatSec::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.04;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='p'%3E%3CfeTurbulence baseFrequency='0.06' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E")}
 .head{padding:8px 12px;background:var(--bg2);border-bottom:1px solid var(--line);
   display:flex;align-items:center;gap:10px;position:relative;z-index:3}
 .head .av{width:42px;height:42px;font-size:16px}
@@ -107,12 +102,12 @@ input:focus{outline:none;border-color:var(--acc)}
   background:rgba(51,144,236,.09);border-bottom:1px solid var(--line);font-size:13px}
 #pinBanner .pt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pinBanner .pt b{color:var(--acc2)}
-#msgs{flex:1;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:2px;position:relative;z-index:1}
+#msgs{flex:1;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:2px}
 #msgs .empty{margin:auto;text-align:center;color:var(--mut);font-size:14px;line-height:1.7}
-.dateSep{align-self:center;font-size:11.5px;font-weight:500;color:var(--mut);background:rgba(0,0,0,.25);
+.dateSep{align-self:center;font-size:11.5px;color:var(--mut);background:rgba(0,0,0,.25);
   padding:4px 12px;border-radius:10px;margin:10px 0 4px}
 [data-theme="light"] .dateSep{background:rgba(0,0,0,.06)}
-.mrow{display:flex;align-items:flex-end;gap:7px;max-width:70%;position:relative}
+.mrow{display:flex;align-items:flex-end;gap:7px;max-width:70%}
 .mrow.own{align-self:flex-end;flex-direction:row-reverse}
 .mav{width:30px;height:30px;border-radius:50%;font-size:12px;flex-shrink:0;overflow:hidden;
   display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;background:var(--acc)}
@@ -131,6 +126,7 @@ input:focus{outline:none;border-color:var(--acc)}
 .metaRow{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--mut);
   justify-content:flex-end;padding:2px 4px 0}
 .mrow.own .metaRow{color:rgba(255,255,255,.6)}
+.ticks{letter-spacing:-2px}
 .rxs{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 .rx{background:rgba(0,0,0,.2);border-radius:10px;padding:2px 7px;font-size:12px;cursor:pointer}
 .rx.mine{background:rgba(51,144,236,.5)}
@@ -153,7 +149,6 @@ input:focus{outline:none;border-color:var(--acc)}
   background:var(--bg2);border-top:1px solid var(--line);position:relative;z-index:3}
 #inp{flex:1;resize:none;border-radius:21px;padding:11px 17px;margin:0;max-height:120px;font-size:15px;
   background:var(--panel);border:none;color:var(--txt)}
-#inp:focus{outline:none}
 #inp.rec{outline:2px solid var(--danger)}
 .rnd{width:42px;height:42px;border-radius:50%;background:transparent;color:var(--mut);font-size:19px;
   display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -200,13 +195,32 @@ input:focus{outline:none;border-color:var(--acc)}
 .mItem .mb.r{color:var(--danger)}
 .inviteBox{background:var(--bg2);border:1.5px dashed var(--acc);border-radius:12px;padding:12px;
   font-size:12.5px;word-break:break-all;margin:10px 0;user-select:all}
-.lbl{display:block;text-align:left;margin:10px 0 6px 3px;color:var(--mut);font-size:12.5px}
 
 #lightbox{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.93);
   display:flex;align-items:center;justify-content:center;cursor:zoom-out}
 #lightbox img{max-width:95vw;max-height:93vh;border-radius:10px}
 
-/* ---------- МОБИЛЬНАЯ ВЕРСИЯ (как в Telegram) ---------- */
+/* ---------- ЗВОНОК ---------- */
+#callView{position:fixed;inset:0;z-index:800;background:#0a0f14;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+#remoteVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#localVid{position:absolute;bottom:130px;right:16px;width:130px;height:180px;object-fit:cover;
+  border-radius:18px;border:2px solid rgba(255,255,255,.25);z-index:2;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+#callInfo{position:relative;z-index:2;text-align:center;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+#callInfo .av{width:100px;height:100px;font-size:40px;margin:0 auto 12px;animation:ringP 1.6s infinite}
+@keyframes ringP{0%,100%{box-shadow:0 0 0 0 rgba(51,144,236,.5)}50%{box-shadow:0 0 0 26px rgba(51,144,236,0)}}
+#callInfo b{font-size:23px;display:block}
+#callStatus{font-size:14px;color:rgba(255,255,255,.75);margin-top:6px}
+.callBtns{position:relative;z-index:2;display:flex;gap:18px;margin-top:12px}
+.callBtns button{width:64px;height:64px;border-radius:50%;font-size:24px;padding:0;
+  background:rgba(255,255,255,.14);color:#fff;backdrop-filter:blur(8px)}
+.callBtns button:active{transform:scale(.92)}
+.callBtns .red{background:var(--danger)}
+.callBtns .green{background:var(--ok)}
+#acceptCallPulse{animation:accP 1.4s infinite}
+@keyframes accP{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+
+/* ---------- МОБИЛЬНАЯ ВЕРСИЯ ---------- */
 #backBtn{display:none}
 @media(max-width:760px){
   body{height:100dvh}
@@ -216,7 +230,6 @@ input:focus{outline:none;border-color:var(--acc)}
   .chatSec.open{transform:none}
   #backBtn{display:flex}
   #inpFind{display:none}
-  .head .btnCall{display:none}
   .mrow,.mrow.own{max-width:86%}
   .bub img.photo{max-width:64vw}
   .head{padding-top:calc(8px + env(safe-area-inset-top))}
@@ -230,7 +243,7 @@ input:focus{outline:none;border-color:var(--acc)}
   <div class="acard">
     <div class="logo">⚡</div>
     <h1>Azerta</h1>
-    <p>Настоящий мессенджер. Всё синхронно.</p>
+    <p>Настоящий мессенджер. Со звонками.</p>
     <div id="fLogin">
       <input id="aNick" placeholder="Ник" autocapitalize="off" autocomplete="username">
       <input id="aPass" type="password" placeholder="Пароль" autocomplete="current-password">
@@ -270,8 +283,10 @@ input:focus{outline:none;border-color:var(--acc)}
       <div class="head">
         <button class="iconBtn" id="backBtn">←</button>
         <div class="av" id="peerAv"><span>?</span></div>
-        <div class="nm"><b id="peerName">Telegram-стиль</b><span id="peerStatus">выберите чат</span></div>
+        <div class="nm"><b id="peerName"></b><span id="peerStatus">выберите чат</span></div>
         <input id="inpFind" class="hidden" placeholder="Поиск в чате">
+        <button class="iconBtn" id="btnCallA" title="Аудиозвонок">📞</button>
+        <button class="iconBtn" id="btnCallV" title="Видеозвонок">🎥</button>
         <button class="iconBtn" id="btnFind">🔍</button>
         <button class="iconBtn" id="btnMenu">⋮</button>
       </div>
@@ -298,6 +313,23 @@ input:focus{outline:none;border-color:var(--acc)}
   </div>
 </div>
 
+<!-- Экран звонка -->
+<div id="callView" class="hidden">
+  <video id="remoteVid" autoplay playsinline></video>
+  <video id="localVid" class="hidden" autoplay playsinline muted></video>
+  <div id="callInfo">
+    <div class="av" id="callAv"><span id="callAvInit">?</span></div>
+    <b id="callName"></b>
+    <span id="callStatus"></span>
+  </div>
+  <div class="callBtns">
+    <button id="btnMute" class="hidden" onclick="toggleMute()">🎙</button>
+    <button id="btnCam" class="hidden" onclick="toggleCam()">📷</button>
+    <button id="btnAccept" class="green hidden" id2="acceptCallPulse" onclick="acceptCall()">✓</button>
+    <button id="btnDecline" class="red" onclick="declineOrEnd()">✕</button>
+  </div>
+</div>
+
 <div id="lightbox" class="hidden"></div>
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -318,7 +350,7 @@ function notify(t,isOk){const b=$('errbar');clearTimeout(errTimer);b.textContent
 const err=t=>notify(t,false), ok=t=>notify(t,true);
 
 let myUid=null,myNick='',myAvatar=null,curChatId=null,curChat=null;
-let unsubMsgs=null,unsubChat=null,unsubPeer=null;
+let unsubMsgs=null,unsubChat=null,unsubPeer=null,unIncoming=null;
 let myChats=[],contacts=[],msgsCache=[],pendingReply=null,lastSentTs=0;
 const chatSubs={},chatMeta={},userCache={};
 let pinned=null;
@@ -333,6 +365,16 @@ function avHtml(nick,online,avatar,id){
 }
 const isOnline=ls=>ls&&Date.now()-ls<70000;
 const privIdOf=n=>[myNick,n].sort().join('__');
+
+/* ---------- рингтон ---------- */
+let audioCtx=null,ringInt=null;
+function beep(f,d){try{
+  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.frequency.value=f;o.connect(g);g.connect(audioCtx.destination);
+  g.gain.value=.06;o.start();o.stop(audioCtx.currentTime+d);}catch(e){}}
+function startRing(){stopRing();beep(440,.2);ringInt=setInterval(()=>beep(440,.2),1300);}
+function stopRing(){if(ringInt)clearInterval(ringInt);ringInt=null;}
 
 /* ---------- тема ---------- */
 document.documentElement.dataset.theme=localStorage.getItem('azerta-theme')||'dark';
@@ -388,14 +430,14 @@ auth.onAuthStateChanged(async user=>{
       syncChatSubs();renderList();syncProfile();});
     const beat=()=>ref.update({lastSeen:Date.now()}).catch(()=>{});
     beat();setInterval(beat,30000);
+    listenIncomingCalls();
     const m=location.hash.match(/join=([a-zA-Z0-9]+)/);
     if(m)handleInvite(m[1]);
   }catch(e){err('Ошибка: '+(e.message||''));auth.signOut();}
 });
 function syncProfile(){
   $('myName').textContent='@'+myNick;
-  const html=avHtml(myNick,undefined,myAvatar,'myAv');
-  $('myAv').outerHTML=html;
+  $('myAv').outerHTML=avHtml(myNick,undefined,myAvatar,'myAv');
   $('myAv').style.cursor='pointer';
 }
 
@@ -440,10 +482,9 @@ function renderList(){
   if(!shown.length){el.innerHTML='<div class="empty">Нет чатов.<br>Нажмите «＋», чтобы добавить контакт</div>';return;}
   el.innerHTML=shown.map(c=>{
     const u=userCache[c.peer];
-    const icon=c.type==='channel'?'📢':c.type==='group'?'👥':null;
     const av=c.type==='private'
       ?avHtml(c.peer,isOnline(u&&u.lastSeen),u&&u.avatar)
-      :avHtml(icon||c.title);
+      :avHtml(c.type==='channel'?'📢':'👥'+c.title);
     const sub=c.type==='group'?c.members.length+' участн. · '+(c.last||''):
       c.type==='channel'?'канал · '+(c.last||''):(c.last||'');
     return '<div class="item'+(curChatId===c.id?' active':'')+'" data-id="'+c.id+'">'+
@@ -488,7 +529,7 @@ async function openChat(id){
     rebindPeerStatus(u||{});
   }else{
     $('peerName').textContent=c.title;
-    $('peerAv').outerHTML=avHtml(isChan?'📢':'👥','peerAv'.replace('peerAv',''));
+    $('peerAv').outerHTML=avHtml(isChan?'📢 кан.':'👥 гр.','peerAv');
     $('peerStatus').textContent=(isChan?'канал · ':'группа · ')+(c.members||[]).length;
     $('peerStatus').className='';
   }
@@ -828,6 +869,235 @@ $('btnMenu').onclick=e=>{
   };
 };
 
+/* ================================================================
+   ЗВОНКИ (WebRTC + Firestore как сигнализация)
+   Работают только в личных чатах, между двумя устройствами.
+   ================================================================ */
+const RTC_CFG={iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}
+]};
+
+let pc=null,localStream=null,curCallId=null,callInfo=null,callRole=null;
+let answerSet=false,candQueue=[],unCallDoc=null,unCand=null,unIncWatch=null,callTimer=null,ringTimer=null;
+
+$('btnCallA').onclick=()=>startCall('audio');
+$('btnCallV').onclick=()=>startCall('video');
+
+function getPeerNick(){
+  if(!curChat||curChat.type!=='private')return null;
+  return (curChat.members||[]).find(n=>n!==myNick)||null;
+}
+
+function newPc(){
+  const p=new RTCPeerConnection(RTC_CFG);
+  p.onconnectionstatechange=()=>{
+    if(!pc)return;
+    if(p.connectionState==='connected'){
+      stopRing();clearTimeout(ringTimer);
+      $('callStatus').textContent='Соединено';
+      $('btnMute').classList.remove('hidden');
+      if(callInfo&&callInfo.type==='video')$('btnCam').classList.remove('hidden');
+      let sec=0;clearInterval(callTimer);
+      callTimer=setInterval(()=>{
+        sec++;
+        $('callStatus').textContent='Разговор · '+
+          String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+      },1000);
+    }
+    if(p.connectionState==='failed')endCall('Соединение не удалось. Проверьте интернет');
+  };
+  return p;
+}
+function wireCandidates(colName){
+  unCand=db.collection('calls').doc(curCallId).collection(colName)
+    .onSnapshot(s=>s.docChanges().forEach(ch=>{
+      if(ch.type!=='added')return;
+      const c=ch.doc.data().cand;
+      if(!c)return;
+      if(pc&&pc.remoteDescription)pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+      else candQueue.push(c);
+    }));
+}
+function flushCandidates(){
+  if(!pc)return;
+  candQueue.forEach(c=>pc.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{}));
+  candQueue=[];
+}
+
+async function startCall(type){
+  const peer=getPeerNick();
+  if(!peer)return err('Звонки доступны только в личных чатах');
+  if(callInfo)return err('Уже идёт звонок');
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia(
+      type==='video'?{video:true,audio:true}:{audio:true});
+  }catch(e){return err('Нет доступа к микрофону/камере. Разрешите доступ в настройках браузера');}
+  localStream=stream;
+  callRole='caller';answerSet=false;candQueue=[];
+  callInfo={nick:peer,type};
+  showCallUI();
+  $('callStatus').textContent='Звоним…';
+  startRing();
+
+  const ref=db.collection('calls').doc();
+  curCallId=ref.id;
+  pc=newPc();
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+  pc.ontrack=e=>{$('remoteVid').srcObject=e.streams[0];};
+
+  const offer=await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await ref.set({from:myNick,to:peer,type,status:'ringing',
+    offer:{type:offer.type,sdp:offer.sdp},ts:Date.now()});
+
+  pc.onicecandidate=e=>{
+    if(e.candidate)ref.collection('callerC').add({cand:e.candidate.toJSON()}).catch(()=>{});
+  };
+  wireCandidates('calleeC');
+
+  unCallDoc=ref.onSnapshot(async d=>{
+    if(!d.exists)return;
+    const s=d.data();
+    if(s.status==='declined'){endCall('Звонок отклонён');return;}
+    if(s.status==='ended'){endCall('Звонок завершён');return;}
+    if(s.status==='accepted'&&s.answer&&!answerSet){
+      answerSet=true;stopRing();
+      $('callStatus').textContent='Соединяемся…';
+      try{
+        await pc.setRemoteDescription(new RTCSessionDescription(s.answer));
+        flushCandidates();
+      }catch(e2){endCall('Ошибка соединения');}
+    }
+  });
+
+  ringTimer=setTimeout(()=>{if(callInfo&&callRole==='caller')endCall('Никто не ответил');},45000);
+}
+
+function listenIncomingCalls(){
+  if(unIncoming)unIncoming();
+  unIncoming=db.collection('calls')
+    .where('to','==',myNick)
+    .where('status','==','ringing')
+    .onSnapshot(s=>s.docChanges().forEach(ch=>{
+      if(ch.type!=='added')return;
+      const c=ch.doc.data();
+      if(Date.now()-c.ts>60000)return;
+      if(callInfo){ch.doc.ref.update({status:'declined'}).catch(()=>{});return;}
+      incomingCall(ch.doc.id,c);
+    }));
+}
+
+function incomingCall(id,c){
+  callInfo={nick:c.from,type:c.type};
+  curCallId=id;callRole='callee';
+  showCallUI();
+  $('callStatus').textContent='Входящий звонок…';
+  $('btnAccept').classList.remove('hidden');
+  startRing();
+  unIncWatch=db.collection('calls').doc(id).onSnapshot(d=>{
+    if(!d.exists)return;
+    const st=d.data().status;
+    if((st==='ended'||st==='declined')&&callRole==='callee'&&!localStream){
+      const by=callInfo;cleanupCallState();
+      if(by)err('Звонок отменён');
+    }
+  });
+}
+
+async function acceptCall(){
+  if(!callInfo||callRole!=='callee')return;
+  const info=callInfo;
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia(
+      info.type==='video'?{video:true,audio:true}:{audio:true});
+  }catch(e){return err('Нет доступа к микрофону/камере');}
+  localStream=stream;
+  stopRing();
+  $('btnAccept').classList.add('hidden');
+  $('callStatus').textContent='Соединяемся…';
+  if(unIncWatch){unIncWatch();unIncWatch=null;}
+
+  const ref=db.collection('calls').doc(curCallId);
+  await ref.update({status:'accepted'});
+
+  pc=newPc();
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+  pc.ontrack=e=>{$('remoteVid').srcObject=e.streams[0];};
+
+  const doc=await ref.get();
+  const offer=doc.data().offer;
+  await pc.setRemoteDescription(new RTCSessionDescription(offer));
+  const ans=await pc.createAnswer();
+  await pc.setLocalDescription(ans);
+  await ref.update({answer:{type:ans.type,sdp:ans.sdp}});
+
+  pc.onicecandidate=e=>{
+    if(e.candidate)ref.collection('calleeC').add({cand:e.candidate.toJSON()}).catch(()=>{});
+  };
+  wireCandidates('callerC');
+  flushCandidates();
+}
+
+function declineOrEnd(){
+  if(callRole==='callee'&&!localStream){
+    db.collection('calls').doc(curCallId).update({status:'declined'}).catch(()=>{});
+    cleanupCallState();err('Звонок отклонён');
+  }else endCall('Звонок завершён');
+}
+function toggleMute(){
+  if(!localStream)return;
+  const t=localStream.getAudioTracks()[0];
+  if(t){t.enabled=!t.enabled;$('btnMute').textContent=t.enabled?'🎙':'🔇';}
+}
+function toggleCam(){
+  if(!localStream)return;
+  const t=localStream.getVideoTracks()[0];
+  if(t){t.enabled=!t.enabled;$('btnCam').style.opacity=t.enabled?1:.4;}
+}
+
+function showCallUI(){
+  $('callAv').style.background='linear-gradient(135deg,'+avColor(callInfo.nick)+',#4ac3f5)';
+  $('callAvInit').textContent=callInfo.nick[0].toUpperCase();
+  $('callName').textContent='@'+callInfo.nick;
+  $('localVid').classList.toggle('hidden',callInfo.type!=='video');
+  $('remoteVid').style.opacity=callInfo.type==='video'?1:.06;
+  $('callView').classList.remove('hidden');
+  $('btnAccept').classList.add('hidden');
+  if(localStream&&callInfo.type==='video')$('localVid').srcObject=localStream;
+}
+function cleanupCallState(){
+  stopRing();clearTimeout(ringTimer);clearInterval(callTimer);
+  if(localStream)localStream.getTracks().forEach(t=>t.stop());
+  if(pc){try{pc.close();}catch(e){}}
+  pc=null;localStream=null;callInfo=null;callRole=null;curCallId=null;
+  answerSet=false;candQueue=[];
+  [unCallDoc,unCand,unIncWatch].forEach(u=>u&&u());
+  unCallDoc=null;unCand=null;unIncWatch=null;
+  $('callView').classList.add('hidden');
+  $('remoteVid').srcObject=null;$('localVid').srcObject=null;
+  $('btnMute').classList.add('hidden');$('btnCam').classList.add('hidden');
+  $('btnMute').textContent='🎙';$('btnCam').style.opacity=1;
+}
+async function endCall(reason){
+  if(!callInfo&&!curCallId)return;
+  if(curCallId)db.collection('calls').doc(curCallId).update({status:'ended'}).catch(()=>{});
+  cleanupCallState();
+  if(reason)err(reason);
+}
+/* чистка старых звонков */
+setInterval(()=>{
+  db.collection('calls').where('ts','<',Date.now()-3600000).get().then(s=>{
+    if(!s.size)return;
+    const batch=db.batch();s.forEach(d=>batch.delete(d.ref));
+    return batch.commit();
+  }).catch(()=>{});
+},60000);
+
 /* ---------- ввод и отправка ---------- */
 const inp=$('inp');
 inp.addEventListener('input',()=>{inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,120)+'px';sendTyping();});
@@ -908,8 +1178,7 @@ async function forwardMsg(m){
     const id=el.dataset.id;closeModal();
     const target=chatMeta[id];
     const text=m.img?'📷 Фото':(m.text||'');
-    const label=target.type==='private'?'➦ Переслано: '+text
-      :'➦ '+curChat.title+': '+text;
+    const label=target.type==='private'?'➦ Переслано: '+text:'➦ '+curChat.title+': '+text;
     const now=Date.now();lastSentTs=Math.max(lastSentTs,now);
     await db.collection('chats').doc(id).collection('messages')
       .add({author:myNick,text:label,img:m.img||null,ts:lastSentTs});
