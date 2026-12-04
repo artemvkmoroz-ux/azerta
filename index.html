@@ -132,8 +132,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
 #svNext{right:0;width:66%}
 .chatSec{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg);position:relative;
   background-image:var(--chatbg);background-size:cover;background-position:center}
-.head{padding:8px 12px;background:color-mix(in srgb,var(--bg2) 88%,transparent);backdrop-filter:blur(14px);
-  border-bottom:1px solid var(--line);
+.head{padding:8px 12px;background:var(--bg2);border-bottom:1px solid var(--line);
   display:flex;align-items:center;gap:10px;position:relative;z-index:3}
 .head .av{width:42px;height:42px;font-size:16px}
 .head .nm{flex:1;min-width:0;cursor:pointer}
@@ -158,8 +157,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
 .mav img{width:100%;height:100%;object-fit:cover}
 .bub{padding:7px 12px 5px;border-radius:var(--br);background:var(--in);
   line-height:1.45;word-break:break-word;font-size:var(--fs);cursor:pointer;
-  border-bottom-left-radius:4px;animation:mi .2s ease;
-  box-shadow:0 2px 8px rgba(0,0,0,.18);transition:transform .15s}
+  border-bottom-left-radius:4px;animation:mi .2s ease;box-shadow:0 2px 8px rgba(0,0,0,.18);transition:transform .15s}
 .bub:hover{transform:translateY(-1px)}
 .mrow.own .bub{background:var(--out);color:#fff;border-bottom-left-radius:var(--br);border-bottom-right-radius:4px}
 .mrow.cont .bub{border-top-left-radius:4px}
@@ -213,8 +211,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
 .xBtn{width:26px;height:26px;border-radius:8px;background:transparent;color:var(--mut);font-size:14px;flex-shrink:0}
 .xBtn:hover{color:var(--txt)}
 .inputBar{display:flex;align-items:flex-end;gap:6px;padding:9px 10px calc(9px + env(safe-area-inset-bottom));
-  background:color-mix(in srgb,var(--bg2) 88%,transparent);backdrop-filter:blur(14px);
-  border-top:1px solid var(--line);position:relative;z-index:3}
+  background:var(--bg2);border-top:1px solid var(--line);position:relative;z-index:3}
 #inp{flex:1;resize:none;border-radius:21px;padding:11px 17px;margin:0;max-height:120px;font-size:var(--fs);
   background:var(--panel);border:none;color:var(--txt)}
 #inp:focus{outline:none}
@@ -279,6 +276,10 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
   background:#fff;transition:.2s}
 .sw.on::after{left:21px}
 .setRow select{width:auto;margin:0;padding:6px 10px;font-size:13px;border-radius:8px;min-width:110px}
+.badgeIc{font-size:11px;margin-left:3px;vertical-align:middle}
+.badgePl{font-size:9px;background:var(--danger);color:#fff;border-radius:4px;
+  padding:1px 5px;margin-left:4px;vertical-align:middle;font-weight:700;letter-spacing:.5px}
+.who .badgeIc{font-size:12px}
 #lightbox{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.93);
   display:flex;align-items:center;justify-content:center;cursor:zoom-out}
 #lightbox img{max-width:95vw;max-height:93vh;border-radius:10px}
@@ -327,7 +328,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
   <div class="acard">
     <div class="logo">⚡</div>
     <h1>Azerta 3.0</h1>
-    <p>Группы, каналы, звонки, опросы, истории</p>
+    <p>Мессенджер для всех хороших людей</p>
     <div id="fLogin">
       <input id="aNick" placeholder="Ник" autocapitalize="off" autocomplete="username">
       <input id="aPass" type="password" placeholder="Пароль" autocomplete="current-password">
@@ -451,6 +452,35 @@ firebase.initializeApp(CFG);
 const auth=firebase.auth(), db=firebase.firestore(), FV=firebase.firestore.FieldValue;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= ЗНАЧКИ (выдаёт только @moroz) ================= */
+const BADGE_OWNER='moroz';
+const BADGE_DEFS={
+  hammer:{emoji:'🔨',title:'Молот'},
+  check:{emoji:'✅',title:'Проверенный'},
+  spam:{emoji:'',title:'Спам',plate:true}
+};
+const badgeCache={},badgeLoading={};
+async function loadBadges(nick){
+  if(!nick||badgeCache[nick]!==undefined||badgeLoading[nick])return;
+  badgeLoading[nick]=true;
+  const q=await db.collection('users').where('nickname','==',nick).limit(1).get().catch(()=>null);
+  badgeCache[nick]=(q&&!q.empty)?(q.docs[0].data().badges||[]):[];
+  delete badgeLoading[nick];
+  renderList();
+  if(curChatId)renderMessages();
+}
+function badgeHtml(nick){
+  if(nick&&badgeCache[nick]===undefined)loadBadges(nick);
+  const list=(nick&&badgeCache[nick])||[];
+  if(!list.length)return'';
+  return list.map(b=>{
+    const d=BADGE_DEFS[b];if(!d)return'';
+    return d.plate
+      ?'<span class="badgePl" title="'+d.title+'">СПАМ</span>'
+      :'<span class="badgeIc" title="'+d.title+'">'+d.emoji+'</span>';
+  }).join('');
+}
 
 /* ================= НАСТРОЙКИ ================= */
 const ACCENTS={'#3390ec':'#4ac3f5','#8774e1':'#b39df5','#e170a6':'#f5a3c4','#31b571':'#6fd99a','#f2994a':'#f7b76e','#2fb9c9':'#6adbe4'};
@@ -650,6 +680,7 @@ auth.onAuthStateChanged(async user=>{
     unProfile=ref.onSnapshot(s=>{
       if(!s.exists)return;const v=s.data();
       myNick=v.nickname;myProfile=v;
+      badgeCache[myNick]=v.badges||[];
       contacts=v.contacts||[];rebuildContactsMap();
       myPinned=v.pinnedChats||[];myMuted=v.mutedChats||[];
       myChats=v.myChats||[];
@@ -705,7 +736,10 @@ async function loadPeerUser(nick){
   const q=await db.collection('users').where('nickname','==',nick).limit(1).get().catch(()=>null);
   if(q&&!q.empty){
     userCache[nick]=q.docs[0].data();
-    db.collection('users').doc(q.docs[0].id).onSnapshot(s=>{userCache[nick]=s.data();renderList();renderStories();
+    if(userCache[nick].badges)badgeCache[nick]=userCache[nick].badges;
+    db.collection('users').doc(q.docs[0].id).onSnapshot(s=>{userCache[nick]=s.data();
+      if(userCache[nick].badges!==undefined)badgeCache[nick]=userCache[nick].badges;
+      renderList();renderStories();
       if(curChat&&curChat.type==='private'&&(curChat.members||[]).includes(nick))rebindPeerStatus(s.data());});
   }
   renderList();
@@ -731,7 +765,8 @@ function renderList(){
     const pinMark=myPinned.includes(c.id)?'📌 ':'';
     const muteMark=myMuted.includes(c.id)?' 🔕':'';
     return '<div class="item'+(curChatId===c.id?' active':'')+'" data-id="'+c.id+'">'+
-      av+'<div class="info"><div class="r1"><b>'+pinMark+esc(c.title)+muteMark+'</b>'+
+      av+'<div class="info"><div class="r1"><b>'+pinMark+esc(c.title)+
+      (c.type==='private'?badgeHtml(c.peer):'')+muteMark+'</b>'+
       '<span class="t">'+listTime(c.lastTs)+'</span></div>'+
       '<span>'+esc(sub)+'</span></div>'+
       (c.unread&&!myMuted.includes(c.id)?'<div class="badge">'+c.unread+'</div>':'')+'</div>';
@@ -783,7 +818,8 @@ async function openChat(id){
     $('peerAv').outerHTML=avHtml('🗃',undefined,undefined,'peerAv');
     $('peerStatus').textContent='только для тебя';
   }else if(isPriv){
-    $('peerName').textContent=aliasOf(peer);
+    $('peerName').innerHTML=esc(aliasOf(peer))+badgeHtml(peer);
+    loadBadges(peer);
     const u=userCache[peer];
     $('peerAv').outerHTML=avHtml(peer,false,u&&u.avatar,'peerAv');
     rebindPeerStatus(u||{});
@@ -862,6 +898,7 @@ function renderMessages(){
   const isGroup=curChat.type!=='private'&&curChat.type!=='saved';
   const peer=curChat.type==='private'?(curChat.members||[]).find(n=>n!==myNick):null;
   const isChan=curChat.type==='channel';
+  if(isGroup)list.forEach(m=>{if(!m.deleted)loadBadges(m.author);});
   let html='',lastDate='',prevAuth=null,prevTs=0;
   list.forEach(m=>{
     const own=m.author===myNick;
@@ -874,7 +911,7 @@ function renderMessages(){
     const read=own&&peer&&S.showTicks?(m.readBy||[]).includes(peer):false;
     const ticks=own&&peer&&S.showTicks?'<span class="ticks">'+(read?'✓✓':'✓')+'</span>':'';
     let inner='';
-    if(isGroup&&!own&&!cont)inner+='<span class="who">'+esc(aliasOf(m.author))+'</span>';
+    if(isGroup&&!own&&!cont)inner+='<span class="who">'+esc(aliasOf(m.author))+badgeHtml(m.author)+'</span>';
     if(m.reply)inner+='<div class="rp" data-jump="'+esc(m.reply.id)+'"><b>↩ '+esc(aliasOf(m.reply.nick))+'</b>'+esc(m.reply.text)+'</div>';
     if(m.deleted)inner+='<i>Сообщение удалено</i>';
     else{
@@ -1136,8 +1173,9 @@ async function searchUsers(){
     const u=d.data();if(!u.nickname||u.nickname===myNick)return;
     const has=contactNicks().includes(u.nickname);
     items+='<div class="mItem" data-n="'+esc(u.nickname)+'">'+avHtml(u.nickname,undefined,u.avatar)+
-      '<b>'+esc(u.displayName||u.nickname)+' <span style="color:var(--mut);font-weight:400;font-size:12px">@'+esc(u.nickname)+'</span></b>'+
+      '<b>'+esc(u.displayName||u.nickname)+badgeHtml(u.nickname)+' <span style="color:var(--mut);font-weight:400;font-size:12px">@'+esc(u.nickname)+'</span></b>'+
       (has?'<span class="mb">✓ есть</span>':'<button class="mb">＋ Добавить</button>')+'</div>';
+    loadBadges(u.nickname);
   });
   el.innerHTML=items||'<div style="color:var(--mut);text-align:center;padding:10px">Не найдено</div>';
   el.querySelectorAll('.mItem').forEach(it=>it.onclick=()=>{addContact(it.dataset.n);closeModal();});
@@ -1227,6 +1265,7 @@ function showMembers(){
   if(!curChat)return;
   const isChan=curChat.type==='channel',isAdmin=(curChat.admins||[]).includes(myNick);
   const members=curChat.members||[],admins=curChat.admins||[];
+  members.forEach(loadBadges);
   const rows=members.map(n=>{
     const adm=admins.includes(n),me=n===myNick;
     let ctrl=adm?'<span class="adm">админ</span>':'';
@@ -1235,7 +1274,7 @@ function showMembers(){
       ctrl+='<button class="mb r" data-a="rm" data-n="'+esc(n)+'">Убрать</button>';
     }
     return '<div class="mItem" style="cursor:default">'+avHtml(n)+
-      '<b>'+esc(aliasOf(n))+' <span style="color:var(--mut);font-weight:400;font-size:12px">@'+esc(n)+'</span></b>'+ctrl+'</div>';
+      '<b>'+esc(aliasOf(n))+badgeHtml(n)+' <span style="color:var(--mut);font-weight:400;font-size:12px">@'+esc(n)+'</span></b>'+ctrl+'</div>';
   }).join('');
   openModal('<h3>'+(isChan?'Подписчики':'Участники')+' · '+members.length+'</h3>'+
     '<div class="mList">'+rows+'</div>'+
@@ -1396,6 +1435,7 @@ function openProfile(){
   openModal('<h3>Мой профиль</h3>'+
     '<div style="text-align:center;cursor:pointer" id="avEdit">'+avHtml(myNick,undefined,pendingAvatar,'pAv')+
     '<div class="lbl" style="text-align:center">Нажмите на аватар, чтобы сменить</div></div>'+
+    '<div style="text-align:center;font-size:15px;font-weight:700">@'+esc(myNick)+badgeHtml(myNick)+'</div>'+
     '<label class="lbl">Отображаемое имя</label>'+
     '<input id="prName" value="'+esc(myProfile.displayName||myNick)+'" maxlength="40">'+
     '<label class="lbl">О себе</label>'+
@@ -1405,7 +1445,7 @@ function openProfile(){
     '<div class="row"><button class="ghost" onclick="closeModal()">Отмена</button>'+
     '<button class="primary" id="prSave">Сохранить</button></div>'+
     '<div style="text-align:center;margin-top:14px"><a id="prChangeNick" style="color:var(--danger);font-size:12.5px;cursor:pointer">Сменить ник</a></div>'+
-    '<div style="text-align:center;margin-top:8px"><a id="prLogout" style="color:var(--mut);font-size:12.5px;cursor:pointer">Выйти из аккаунta</a></div>');
+    '<div style="text-align:center;margin-top:8px"><a id="prLogout" style="color:var(--mut);font-size:12.5px;cursor:pointer">Выйти из аккаунта</a></div>');
   $('avEdit').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='image/*';
     f.onchange=e2=>{
       const file=e2.target.files[0];if(!file)return;
@@ -1444,18 +1484,64 @@ function openProfile(){
     }catch(e){err('Ошибка: '+e.message);}
   };
   $('prLogout').onclick=async()=>{
-    if(!confirm('Выйти из аккаунta?'))return;
+    if(!confirm('Выйти из аккаунта?'))return;
     closeModal();await auth.signOut();
+  };
+}
+
+/* ================= ПАНЕЛЬ ВЫДАЧИ ЗНАЧКОВ (только @moroz) ================= */
+function openBadgeManager(){
+  openModal('<h3>🎖 Выдать значок</h3>'+
+    '<p class="hint" style="margin:-6px 0 10px">Выдаёт только @'+BADGE_OWNER+'</p>'+
+    '<div class="pal" id="badgePick">'+Object.entries(BADGE_DEFS).map(([k,d],i)=>
+      '<div class="pc'+(i===0?' on':'')+'" data-b="'+k+'" title="'+d.title+'" style="font-size:15px">'+
+      (d.plate?'<span class="badgePl" style="margin:0">СПАМ</span>':d.emoji)+'</div>').join('')+'</div>'+
+    '<input id="bgNick" placeholder="Ник пользователя (без @)" autocapitalize="off" autocomplete="off">'+
+    '<div class="row"><button class="ghost" id="bgRevoke">Снять</button>'+
+    '<button class="primary" id="bgGive">🎖 Выдать</button></div>');
+  let sel='hammer';
+  $('modalBox').querySelectorAll('#badgePick .pc').forEach(el=>el.onclick=()=>{
+    sel=el.dataset.b;
+    $('modalBox').querySelectorAll('#badgePick .pc').forEach(p=>p.classList.toggle('on',p===el));
+  });
+  async function findUser(n){
+    if(!/^[a-z0-9_]{3,20}$/.test(n)){err('Неверный ник');return null;}
+    const q=await db.collection('users').where('nickname','==',n).limit(1).get();
+    if(q.empty){err('Пользователь не найден');return null;}
+    return q.docs[0];
+  }
+  $('bgGive').onclick=async()=>{
+    const n=$('bgNick').value.trim().toLowerCase();
+    if(n===BADGE_OWNER)return err('Себе значки не выдаём 🙂');
+    const doc=await findUser(n);if(!doc)return;
+    try{
+      await doc.ref.update({badges:FV.arrayUnion(sel)});
+      badgeCache[n]=((doc.data().badges)||[]).concat([sel]);
+      ok((BADGE_DEFS[sel].plate?'Плашка «СПАМ»':BADGE_DEFS[sel].emoji+' '+BADGE_DEFS[sel].title)+' выдан @'+n);
+      renderList();if(curChatId)renderMessages();
+    }catch(e){err('Ошибка: '+e.message);}
+  };
+  $('bgRevoke').onclick=async()=>{
+    const n=$('bgNick').value.trim().toLowerCase();
+    const doc=await findUser(n);if(!doc)return;
+    try{
+      await doc.ref.update({badges:FV.arrayRemove(sel)});
+      badgeCache[n]=((doc.data().badges)||[]).filter(x=>x!==sel);
+      ok('Значок снят у @'+n);
+      renderList();if(curChatId)renderMessages();
+    }catch(e){err('Ошибка: '+e.message);}
   };
 }
 
 /* ================= ПРОФИЛЬ СОБЕСЕДНИКА ================= */
 async function openPeerProfile(nick){
   if(!nick)return;
+  loadBadges(nick);
   let u=userCache[nick];
   if(!u){
     const q=await db.collection('users').where('nickname','==',nick).limit(1).get().catch(()=>null);
-    if(q&&!q.empty){u=q.docs[0].data();userCache[nick]=u;}
+    if(q&&!q.empty){u=q.docs[0].data();userCache[nick]=u;
+      if(u.badges)badgeCache[nick]=u.badges;}
   }
   const inContacts=contactNicks().includes(nick);
   let btns='';
@@ -1465,7 +1551,7 @@ async function openPeerProfile(nick){
     '<div style="display:flex;justify-content:center;margin-bottom:10px">'+
       avHtml(nick,undefined,u&&u.avatar,'ppAv')+'</div>'+
     '<div style="text-align:center;font-size:17px;font-weight:700">'+
-      esc((u&&(u.displayName||nick))||nick)+'</div>'+
+      esc((u&&(u.displayName||nick))||nick)+badgeHtml(nick)+'</div>'+
     '<div style="text-align:center;color:var(--mut);font-size:13px">@'+esc(nick)+'</div>'+
     '<div style="text-align:center;color:var(--mut);font-size:12.5px;margin-top:4px">'+
       lastSeenText(u&&u.lastSeen)+'</div>'+
@@ -1511,11 +1597,22 @@ $('btnSettings').onclick=()=>{
     '<div class="lbl">Поведение</div>'+
     sw('sendOnEnter','Enter — отправить','Shift+Enter — перенос')+
     sel('mediaQuality','Качество фото',[[0.5,'Низкое'],[0.7,'Среднее'],[0.85,'Высокое']])+
+    (myNick===BADGE_OWNER?
+      '<div class="lbl" style="color:var(--acc2)">🎖 Выдача значков · только @'+BADGE_OWNER+'</div>'+
+      '<div class="setRow"><div class="sl">Значок</div>'+
+      '<select id="bgsel">'+
+        '<option value="hammer">🔨 Молот</option>'+
+        '<option value="check">✅ Галочка</option>'+
+        '<option value="spam">🚫 Плашка «Спам»</option>'+
+      '</select></div>'+
+      '<input id="bgnick" placeholder="Ник пользователя (без @)" autocomplete="off" style="margin-top:10px">'+
+      '<div class="row"><button class="ghost" id="bgRevoke2">Снять</button>'+
+      '<button class="primary" id="bgGive2">🎖 Выдать</button></div>':'')+
     '<div class="row"><button class="ghost" onclick="closeModal()">Закрыть</button>'+
     '<button class="primary" id="setSave">Сохранить</button></div>');
   $('modalBox').querySelectorAll('.sw').forEach(el=>el.onclick=()=>{
     S[el.dataset.k]=!S[el.dataset.k];el.classList.toggle('on',S[el.dataset.k]);});
-  $('modalBox').querySelectorAll('select').forEach(el=>el.onchange=()=>{
+  $('modalBox').querySelectorAll('select[data-k]').forEach(el=>el.onchange=()=>{
     S[el.dataset.k]=(el.dataset.k==='fontSize'||el.dataset.k==='bubbleRadius'||el.dataset.k==='mediaQuality')?+el.value:el.value;});
   $('modalBox').querySelectorAll('.pc').forEach(el=>el.onclick=()=>{
     if(el.dataset.acc)S.accent=el.dataset.acc;
@@ -1526,6 +1623,37 @@ $('btnSettings').onclick=()=>{
       if(p.dataset.wall!==undefined)p.classList.toggle('on',p.dataset.wall===S.chatBg);
     });
   });
+  const bgGive2=$('bgGive2');
+  if(bgGive2){
+    async function badgeTarget(){
+      const n=$('bgnick').value.trim().toLowerCase();
+      if(n===BADGE_OWNER){err('Свой значок не трогаем 🙂');return null;}
+      if(!/^[a-z0-9_]{3,20}$/.test(n)){err('Неверный ник');return null;}
+      const q=await db.collection('users').where('nickname','==',n).limit(1).get();
+      if(q.empty){err('Пользователь не найден');return null;}
+      return q.docs[0];
+    }
+    bgGive2.onclick=async()=>{
+      const doc=await badgeTarget();if(!doc)return;
+      const b=$('bgsel').value,n=$('bgnick').value.trim().toLowerCase();
+      try{
+        await doc.ref.update({badges:FV.arrayUnion(b)});
+        badgeCache[n]=((doc.data().badges)||[]).concat([b]);
+        ok((BADGE_DEFS[b].plate?'Плашка «СПАМ»':BADGE_DEFS[b].emoji+' '+BADGE_DEFS[b].title)+' выдан @'+n);
+        renderList();if(curChatId)renderMessages();
+      }catch(e){err('Ошибка: '+e.message);}
+    };
+    $('bgRevoke2').onclick=async()=>{
+      const doc=await badgeTarget();if(!doc)return;
+      const b=$('bgsel').value,n=$('bgnick').value.trim().toLowerCase();
+      try{
+        await doc.ref.update({badges:FV.arrayRemove(b)});
+        badgeCache[n]=((doc.data().badges)||[]).filter(x=>x!==b);
+        ok('Значок снят у @'+n);
+        renderList();if(curChatId)renderMessages();
+      }catch(e){err('Ошибка: '+e.message);}
+    };
+  }
   $('setSave').onclick=()=>{
     saveSettings();closeModal();ok('Настройки сохранены');
     if(S.notif&&'Notification' in window&&Notification.permission==='default')
@@ -1623,7 +1751,7 @@ document.addEventListener('paste',e=>{
 
 /* ================= ЭМОДЗИ (категории) ================= */
 const EMOJI_CATS={
- '🙂':['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙','😋','😛','😜','🤪','🤨','🧐','🤓','😎','🥳','😏',''],
+ '🙂':['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙','😋','😛','😜','🤪','🤨','🧐','🤓','😎','🥳','😏','😌','😔','😪','🤤','😴','😷','🤒','🤕','🥴','🥺','😢','😭','😤','😠','😡','🤔','🤫','🤭','😱','🥵','🥶','😳','🤗','🤥','😶','🙄','😬'],
  '👍':['👍','👎','👌','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','✋','🤚','🖖','👋','🤝','🙏','💪','👏','🙌','🤲','🤜','🤛','✍️'],
  '❤️':['❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','❣️','💕','💞','💓','💗','💖','💘','💝','✨','⭐','🌟','💫','⚡','🔥','💯','🎉','🎊','🎁','🏆','🥇'],
  '🐶':['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙈','🙉','🙊','🐔','🐧','🐦','🦅','🦉','🐺','🐗','🐴','🦄','🐝','🦋','🐢','🐍','🐙','🦀','🐬','🐳','🦈'],
@@ -1707,7 +1835,7 @@ function micStart(){
 function micStop(){if(rec){try{rec.stop();}catch(e){}}}
 let vRec=null,vStream=null,vChunks=[],vStart=0,vHoldTimer=null,vHoldFired=false;
 function startVoiceRec(){
-  if(!curChatId)return err('Откройте чat');
+  if(!curChatId)return err('Откройте чат');
   if(vRec)return;
   navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{
     vStream=s;vRec=new MediaRecorder(s);vChunks=[];
@@ -1784,7 +1912,7 @@ function getCallPeers(){
 }
 async function startCall(type){
   const pre=callPreflight();if(pre)return err(pre);
-  if(!curChat)return err('Откройте чat');
+  if(!curChat)return err('Откройте чат');
   const peers=getCallPeers();
   if(!peers.length)return err('Нет собеседников');
   if(callRoom)return err('Уже идёт звонок');
@@ -1796,7 +1924,8 @@ async function startCall(type){
   }catch(e){
     return err(e.name==='NotAllowedError'?'Разрешите микрофон/камеру':'Ошибка: '+e.name);
   }
-  localStream=callType=type;
+  localStream=stream;
+  callType=type;
   const ref=db.collection('calls').doc();
   curRoomId=ref.id;
   callRoom={id:ref.id,type,peers:[myNick,...peers],status:'ringing',host:myNick};
@@ -1915,7 +2044,7 @@ function listenIncomingCalls(){
       if(ch.type!=='added')return;
       const c=ch.doc.data();
       if(c.status!=='ringing')return;
-      if(Date.now()-c.ts>60*1000)return;
+      if(Date.now()-c.ts>60000)return;
       if(callRoom){ch.doc.ref.update({status:'declined'}).catch(()=>{});return;}
       incomingRoom={id:ch.doc.id,...c};
       const pre=callPreflight();
