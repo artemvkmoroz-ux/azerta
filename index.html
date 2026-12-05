@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10111d">
+  <meta name="description" content="Azerta — место для тёплого общения.">
+  <title>Azerta</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <main id="authView" class="auth-view">
+    <section class="auth-brand" aria-label="Азерта">
+      <a class="brand-lockup" href="#" aria-label="На главную Azerta">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span>azerta</span>
+      </a>
+      <div class="brand-copy">
+        <span class="eyebrow">Станьте ближе каждый день</span>
+        <h1>Хороший разговор<br>делает <em>день</em> лучше.</h1>
+        <p>Ваши люди, ваши моменты — в одном уютном месте.</p>
+      </div>
+      <div class="brand-orbit orbit-a"></div>
+      <div class="brand-orbit orbit-b"></div>
+      <div class="brand-footer"><span class="online-dot"></span> Общение без лишнего шума</div>
+    </section>
+    <section class="auth-panel">
+      <div class="auth-mobile-brand brand-lockup">
+        <span class="brand-mark"><span></span><span></span><span></span></span><span>azerta</span>
+      </div>
+      <div class="auth-card">
+        <div class="auth-heading">
+          <span class="eyebrow" id="authEyebrow">СНОВА РАДЫ ВАС ВИДЕТЬ</span>
+          <h2 id="authTitle">Продолжим<br>разговор?</h2>
+          <p id="authSubtitle">Войдите, чтобы снова быть на связи с близкими.</p>
+        </div>
+        <div class="auth-tabs" role="tablist" aria-label="Действия с аккаунтом">
+          <button class="auth-tab active" type="button" data-auth-mode="signin" role="tab" aria-selected="true">Войти</button>
+          <button class="auth-tab" type="button" data-auth-mode="signup" role="tab" aria-selected="false">Регистрация</button>
+        </div>
+        <form id="authForm" novalidate>
+          <label id="nameField" class="field-wrap hidden" for="displayName">
+            <span>Ваше имя</span>
+            <input id="displayName" name="displayName" type="text" autocomplete="name" maxlength="40" placeholder="Как к вам обращаться?">
+          </label>
+          <label class="field-wrap" for="nickname">
+            <span>Никнейм</span>
+            <div class="input-shell"><span class="input-at">@</span><input id="nickname" name="nickname" type="text" autocomplete="username" minlength="3" maxlength="24" placeholder="azerta.nick" required></div>
+            <small>От 3 до 24 символов: латинские буквы, цифры, точка или подчёркивание</small>
+          </label>
+          <label class="field-wrap" for="password">
+            <span>Пароль</span>
+            <input id="password" name="password" type="password" autocomplete="current-password" minlength="6" placeholder="Не менее 6 символов" required>
+          </label>
+          <div id="authError" class="inline-error hidden" role="alert"></div>
+          <button id="authSubmit" class="button button-primary auth-submit" type="submit"><span>Войти</span><span class="button-arrow">↗</span></button>
+        </form>
+        <div class="auth-divider"><span>или продолжите с помощью</span></div>
+        <button id="googleSignIn" class="button button-google" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1Z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.65l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.15a11 11 0 0 0 0 9.9l3.69-2.84Z"/><path fill="#EA4335" d="M12 4.36c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0a11 11 0 0 0-9.85 7.05l3.69 2.84C6.71 7.29 9.14 4.36 12 4.36Z"/></svg>
+          <span>Войти через Google</span>
+        </button>
+        <p class="auth-legal">Общайтесь бережно — здесь важен каждый.</p>
+      </div>
+    </section>
+  </main>
+
+  <main id="appView" class="app-view hidden">
+    <aside class="sidebar">
+      <header class="sidebar-header">
+        <a class="brand-lockup compact-brand" href="#" aria-label="На главную Azerta">
+          <span class="brand-mark"><span></span><span></span><span></span></span><span>azerta</span>
+        </a>
+        <button id="profileButton" class="profile-button" type="button" aria-label="Меню профиля">
+          <span id="myAvatar" class="avatar avatar-small"></span><span class="profile-chevron">⌄</span>
+        </button>
+        <div id="profileMenu" class="profile-menu hidden">
+          <div class="profile-menu-user"><strong id="myName"></strong><small id="myNickname"></small></div>
+          <button id="openAppearanceButton" class="profile-settings-button" type="button">Оформление <span>✦</span></button>
+          <button id="logoutButton" type="button">Выйти <span>↗</span></button>
+        </div>
+      </header>
+      <div class="sidebar-welcome">
+        <span class="eyebrow">ВАШЕ ПРОСТРАНСТВО</span>
+        <div class="sidebar-title-row"><h1>Чаты<span class="title-spark">✳</span></h1>
+          <button id="addContactButton" class="add-contact-button" type="button" aria-label="Добавить контакт" title="Добавить контакт">+</button>
+        </div>
+      </div>
+      <div class="chat-list-heading"><span>НЕДАВНИЕ</span><span id="chatCount">0</span></div>
+      <div id="chatList" class="chat-list" aria-label="Ваши чаты"></div>
+      <div id="emptyChats" class="empty-chats">
+        <div class="empty-icon">✳</div>
+        <strong>Здесь появятся ваши чаты</strong>
+        <span>Нажмите «+», чтобы найти человека по нику.</span>
+      </div>
+      <footer class="sidebar-footer">
+        <span class="online-dot"></span><span>Вы на связи</span><span class="footer-version">AZERTA · 01</span>
+      </footer>
+    </aside>
+
+    <section class="conversation" aria-label="Переписка">
+      <div id="welcomeScreen" class="welcome-screen">
+        <div class="welcome-art">
+          <div class="welcome-art-ring ring-one"></div><div class="welcome-art-ring ring-two"></div>
+          <span class="welcome-art-mark"><span></span><span></span><span></span></span>
+          <span class="welcome-spark spark-one">✳</span><span class="welcome-spark spark-two">✦</span>
+        </div>
+        <span class="eyebrow">МЕСТО ДЛЯ ВАШИХ БЛИЗКИХ</span>
+        <h2>Всё хорошее<br>начинается со <em>«привет».</em></h2>
+        <p>Откройте переписку или найдите кого-то нового, чтобы освоиться.</p>
+        <div class="welcome-shortcut"><span>Совет</span> Нажмите «+» и введите ник человека</div>
+      </div>
+      <div id="chatScreen" class="chat-screen hidden">
+        <div id="chatWallpaper" class="chat-wallpaper hidden" aria-hidden="true"><img id="chatWallpaperImage" alt=""></div>
+        <header class="chat-header">
+          <button id="mobileBack" class="icon-button mobile-back" type="button" aria-label="Назад к чатам">←</button>
+          <div id="chatHeaderAvatar" class="avatar avatar-medium"></div>
+          <div class="chat-header-copy"><strong id="chatHeaderName"></strong><span id="chatHeaderStatus"><i class="online-dot"></i> Не в сети</span></div>
+          <div class="chat-header-actions">
+            <button id="audioCallButton" class="icon-button call-button" type="button" aria-label="Позвонить" title="Аудиозвонок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1.03-.24c1.13.37 2.34.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.6 21 3 13.4 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.23.2 2.44.57 3.57a1 1 0 0 1-.25 1.03l-2.22 2.2Z"/></svg></button>
+            <button id="videoCallButton" class="icon-button call-button" type="button" aria-label="Видеозвонок" title="Видеозвонок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-4.5l6 4v-13l-6 4Z"/></svg></button>
+            <button id="chatMoreButton" class="icon-button more-button" type="button" aria-label="О чате">···</button>
+          </div>
+        </header>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div id="typingIndicator" class="typing-indicator hidden"><span class="typing-dots"><i></i><i></i><i></i></span><span></span></div>
+        <form id="messageForm" class="composer">
+          <label class="attach-button" for="imageInput" title="Отправить изображение" aria-label="Отправить изображение">＋</label>
+          <input id="imageInput" type="file" accept="image/*" class="visually-hidden">
+          <textarea id="messageInput" rows="1" maxlength="4000" placeholder="Напишите сообщение..." aria-label="Напишите сообщение"></textarea>
+          <span class="composer-hint">↵</span>
+          <button id="voiceRecordButton" class="media-button voice-button" type="button" aria-label="Записать голосовое сообщение" title="Голосовое сообщение">🎙</button>
+          <button id="videoCircleButton" class="media-button circle-button" type="button" aria-label="Записать видеокружок" title="Видеокружок">◉</button>
+          <button id="sendButton" class="send-button" type="submit" aria-label="Отправить сообщение" title="Отправить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 20 18-8L3 4v6l12 2-12 2v6Z"/></svg></button>
+        </form>
+        <div id="uploadStatus" class="upload-status hidden"><span></span><div class="upload-track"><i></i></div><strong>0%</strong></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="addContactDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="addContactTitle">
+    <form id="addContactForm" class="modal-card">
+      <button id="closeAddContact" class="modal-close" type="button" aria-label="Закрыть">×</button>
+      <span class="eyebrow">НОВЫЙ ЧАТ</span>
+      <h2 id="addContactTitle">Кого ищем?</h2>
+      <p>Введите точный ник человека. Поиск по списку контактов отключён.</p>
+      <label class="field-wrap" for="contactNickname"><span>Никнейм</span>
+        <div class="input-shell"><span class="input-at">@</span><input id="contactNickname" type="text" maxlength="24" placeholder="никнейм" autocomplete="off" required></div>
+      </label>
+      <button id="lookupContactButton" class="button button-secondary" type="button">Проверить ник</button>
+      <div id="contactPreview" class="contact-preview hidden">
+        <span id="contactPreviewAvatar" class="avatar search-avatar"></span>
+        <span><strong id="contactPreviewName"></strong><small id="contactPreviewNickname"></small></span>
+      </div>
+      <label id="contactDisplayNameField" class="field-wrap hidden" for="contactDisplayName"><span>Как отображать в чатах</span>
+        <input id="contactDisplayName" type="text" maxlength="40" placeholder="Имя для списка чатов" required>
+        <small>Это имя увидите только вы.</small>
+      </label>
+      <div id="contactError" class="inline-error hidden" role="alert"></div>
+      <button id="createContactChat" class="button button-primary hidden" type="submit"><span>Начать чат</span><span class="button-arrow">↗</span></button>
+    </form>
+  </div>
+
+  <div id="mediaRecorderDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="recordingTitle">
+    <section class="modal-card recording-card">
+      <button id="cancelRecording" class="modal-close" type="button" aria-label="Закрыть">×</button>
+      <span id="recordingEyebrow" class="eyebrow">ГОЛОСОВОЕ СООБЩЕНИЕ</span>
+      <h2 id="recordingTitle">Запись</h2>
+      <video id="recordingPreview" class="recording-preview hidden" autoplay muted playsinline></video>
+      <div id="recordingWave" class="recording-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <p id="recordingStatus" class="recording-status">00:00 · нажмите «Стоп», когда закончите</p>
+      <audio id="recordingPlayback" class="recording-playback hidden" controls></audio>
+      <div class="recording-actions">
+        <button id="stopRecording" class="button button-secondary" type="button">Стоп</button>
+        <button id="sendRecording" class="button button-primary hidden" type="button"><span>Отправить</span><span class="button-arrow">↗</span></button>
+      </div>
+      <small class="recording-limit">Голосовое — до 2 минут · видеокружок — до 1 минуты · файл до 25 МБ</small>
+    </section>
+  </div>
+
+  <div id="appearanceDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="appearanceTitle">
+    <section class="modal-card appearance-card">
+      <button id="closeAppearance" class="modal-close" type="button" aria-label="Закрыть">×</button>
+      <span class="eyebrow">ВАШ AZERTA</span>
+      <h2 id="appearanceTitle">Оформление</h2>
+      <p>Настройте акцент, фото профиля и фон переписки.</p>
+      <section class="setting-section">
+        <div class="setting-heading"><strong>Акцентный цвет</strong><small>Видите только вы</small></div>
+        <div class="accent-picker-row">
+          <input id="accentColorPicker" type="color" value="#a293ff" aria-label="Выбрать акцентный цвет">
+          <div class="accent-swatches" aria-label="Готовые цвета">
+            <button type="button" class="accent-swatch" data-accent="#a293ff" aria-label="Фиолетовый"></button>
+            <button type="button" class="accent-swatch" data-accent="#68b7ff" aria-label="Голубой"></button>
+            <button type="button" class="accent-swatch" data-accent="#53c9a5" aria-label="Мятный"></button>
+            <button type="button" class="accent-swatch" data-accent="#ff8d75" aria-label="Коралловый"></button>
+            <button type="button" class="accent-swatch" data-accent="#f1bc58" aria-label="Золотой"></button>
+            <button type="button" class="accent-swatch" data-accent="#ee78ad" aria-label="Розовый"></button>
+          </div>
+        </div>
+      </section>
+      <section class="setting-section">
+        <div class="setting-heading"><strong>Фото профиля</strong><small>Видно собеседникам</small></div>
+        <div class="avatar-setting-row">
+          <span id="settingsAvatarPreview" class="avatar avatar-large"></span>
+          <div class="avatar-setting-actions">
+            <label class="button button-secondary file-picker-button" for="avatarImageInput">Выбрать фото</label>
+            <input id="avatarImageInput" class="visually-hidden" type="file" accept="image/*">
+            <button id="removeAvatarButton" class="text-button" type="button">Убрать фото</button>
+          </div>
+        </div>
+      </section>
+      <section class="setting-section wallpaper-setting-section">
+        <div class="setting-heading"><strong>Фон переписки</strong><small id="wallpaperChatName">Откройте чат, чтобы изменить фон</small></div>
+        <label id="wallpaperPickerLabel" class="button button-secondary file-picker-button" for="wallpaperImageInput">Выбрать фото для чата</label>
+        <input id="wallpaperImageInput" class="visually-hidden" type="file" accept="image/*">
+        <button id="removeWallpaperButton" class="text-button hidden" type="button">Убрать фото фона</button>
+        <small class="setting-note">Фон увидят оба участника открытого чата.</small>
+      </section>
+      <div id="appearanceError" class="inline-error hidden" role="alert"></div>
+      <div id="appearanceProgress" class="appearance-progress hidden"><span></span><div class="upload-track"><i></i></div><strong>0%</strong></div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="incomingCall" class="call-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="incomingTitle">
+    <div class="call-card incoming-card">
+      <div class="call-glow"></div><div id="incomingAvatar" class="avatar avatar-large"></div>
+      <span class="eyebrow">ВХОДЯЩИЙ <span id="incomingKind">АУДИО</span>ЗВОНОК</span>
+      <h2 id="incomingTitle"></h2><p>звонит вам</p>
+      <div class="call-actions"><button id="declineCall" class="call-control decline-control" type="button" aria-label="Отклонить звонок">✕</button><button id="acceptCall" class="call-control accept-control" type="button" aria-label="Принять звонок">↗</button></div>
+      <div class="call-action-labels"><span>Отклонить</span><span>Принять</span></div>
+    </div>
+  </div>
+  <div id="activeCall" class="call-overlay hidden" role="dialog" aria-modal="true" aria-label="Активный звонок">
+    <div class="active-call-card">
+      <audio id="remoteAudio" class="visually-hidden" autoplay></audio>
+      <video id="remoteVideo" class="remote-video hidden" autoplay playsinline></video>
+      <div id="remoteAudioAvatar" class="remote-audio-avatar"><div id="callAvatar" class="avatar avatar-large"></div></div>
+      <video id="localVideo" class="local-video hidden" autoplay muted playsinline></video>
+      <div class="active-call-info"><span id="callState" class="eyebrow">СОЕДИНЕНИЕ</span><h2 id="callName"></h2><p id="callDuration">00:00</p></div>
+      <div class="active-call-controls">
+        <button id="muteCall" class="call-control neutral-control" type="button" aria-label="Выключить микрофон" title="Выключить микрофон">⌁</button>
+        <button id="cameraCall" class="call-control neutral-control" type="button" aria-label="Выключить камеру" title="Выключить камеру">◉</button>
+        <button id="hangupCall" class="call-control decline-control" type="button" aria-label="Завершить звонок">✕</button>
+      </div>
+      <div class="active-control-labels"><span>Микрофон</span><span>Камера</span><span>Завершить</span></div>
+    </div>
+  </div>
+  <div id="imageViewer" class="image-viewer hidden" role="dialog" aria-modal="true" aria-label="Просмотр изображения">
+    <button id="closeImageViewer" class="viewer-close" type="button" aria-label="Закрыть изображение">×</button>
+    <img id="viewerImage" alt="Изображение из чата">
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
