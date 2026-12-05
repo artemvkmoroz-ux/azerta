@@ -1,0 +1,2367 @@
+import { auth, db } from "./firebase.js";
+import {
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  deleteUser,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  addDoc,
+  arrayUnion,
+  collection,
+  deleteDoc,
+  deleteField,
+  doc,
+  getDoc,
+  increment,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  where
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $ = (selector) => document.querySelector(selector);
+const authView = $("#authView");
+const appView = $("#appView");
+const authForm = $("#authForm");
+const authError = $("#authError");
+const authTitle = $("#authTitle");
+const authSubtitle = $("#authSubtitle");
+const authEyebrow = $("#authEyebrow");
+const nameField = $("#nameField");
+const nicknameInput = $("#nickname");
+const passwordInput = $("#password");
+const displayNameInput = $("#displayName");
+const authSubmit = $("#authSubmit");
+const toast = $("#toast");
+const chatListElement = $("#chatList");
+const mobileCallsList = $("#mobileCallsList");
+const mobileContactsList = $("#mobileContactsList");
+const messagesElement = $("#messages");
+const typingIndicator = $("#typingIndicator");
+const messageInput = $("#messageInput");
+const imageInput = $("#imageInput");
+const uploadStatus = $("#uploadStatus");
+const incomingCall = $("#incomingCall");
+const activeCall = $("#activeCall");
+const imageViewer = $("#imageViewer");
+const addContactDialog = $("#addContactDialog");
+const contactNicknameInput = $("#contactNickname");
+const contactError = $("#contactError");
+const contactPreview = $("#contactPreview");
+const contactDisplayNameField = $("#contactDisplayNameField");
+const mediaRecorderDialog = $("#mediaRecorderDialog");
+const appearanceDialog = $("#appearanceDialog");
+const UPDATES_CHANNEL_ID = "azerta_updates";
+const UPDATES_CHAT_ID = "__azerta_updates_channel__";
+const callConfiguration = {
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" }
+  ]
+};
+
+let authMode = "signin";
+let currentUser = null;
+let currentProfile = null;
+let activeChat = null;
+let activeChatData = null;
+let activeChannel = false;
+let updatesChannelData = null;
+let chatUnsubscribe = null;
+let messagesUnsubscribe = null;
+let typingUnsubscribe = null;
+let peerProfileUnsubscribe = null;
+let activePeerUid = null;
+let chatListUnsubscribe = null;
+let callListUnsubscribe = null;
+let callHistoryData = [];
+let mobileCallsRenderVersion = 0;
+let mobileContactsRenderVersion = 0;
+let callDocUnsubscribe = null;
+let candidateUnsubscribe = null;
+let contactLookupUser = null;
+let contactLookupTimer = null;
+let contactLookupRequest = 0;
+let typingTimer = null;
+let toastTimer = null;
+let renderChatsVersion = 0;
+let callState = null;
+let callSoundTimer = null;
+let callDurationTimer = null;
+let callStartedAt = 0;
+let directoryCache = new Map();
+let chatListData = [];
+let pendingMediaRecording = null;
+let mediaRecorder = null;
+let recordingStream = null;
+let recordingChunks = [];
+let recordingTimer = null;
+let recordingStartedAt = 0;
+let recordingKind = null;
+let recordingChatId = null;
+let mediaPermissionPending = false;
+let mediaObserver = null;
+const mediaObjectUrlCache = new Map();
+const DEFAULT_ACCENT = "#a293ff";
+const FIRESTORE_MEDIA_CHUNK_SIZE = 450 * 1024;
+const FIRESTORE_MEDIA_BATCH_CHUNKS = 8;
+const MAX_INLINE_APPEARANCE_CHARS = 300000;
+
+function normalizeNickname(value) {
+  return value.trim().replace(/^@/, "").toLowerCase();
+}
+
+function friendlyDeviceError(error, purpose) {
+  if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError") {
+    return `Разрешите доступ к микрофону${purpose === "видеозвонка" || purpose === "видеокружка" ? " и камере" : ""} для ${purpose}.`;
+  }
+  if (error?.name === "NotFoundError" || error?.name === "DevicesNotFoundError") {
+    return `Не найдено устройство, необходимое для ${purpose}.`;
+  }
+  if (error?.name === "NotReadableError" || error?.name === "TrackStartError") {
+    return `Не удалось включить устройство для ${purpose}. Закройте другие приложения, использующие камеру или микрофон.`;
+  }
+  if (error?.name === "SecurityError") return "Для доступа к камере и микрофону откройте Azerta через HTTPS или localhost.";
+  if (error?.name === "OverconstrainedError") return `Камера или микрофон не поддерживают настройки для ${purpose}.`;
+  return friendlyAuthError(error);
+}
+
+function nicknameEmail(nickname) {
+  return `${nickname}@azerta.local`;
+}
+
+function showAuthError(message) {
+  authError.textContent = message;
+  authError.classList.remove("hidden");
+}
+
+function clearAuthError() {
+  authError.textContent = "";
+  authError.classList.add("hidden");
+}
+
+function showToast(message, kind = "info") {
+  toast.textContent = message;
+  toast.className = `toast toast-${kind} visible`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("visible"), 3800);
+}
+
+function friendlyAuthError(error) {
+  const code = error?.code || "";
+  const messages = {
+    "auth/email-already-in-use": "Этот ник уже занят. Попробуйте войти.",
+    "auth/invalid-email": "Неверный ник. Используйте латинские буквы, цифры, точки или подчёркивания.",
+    "auth/weak-password": "Придумайте пароль не короче 6 символов.",
+    "auth/user-not-found": "Аккаунт с таким ником не найден. Проверьте ник или зарегистрируйтесь.",
+    "auth/wrong-password": "Пароль не подходит к этому нику.",
+    "auth/invalid-credential": "Неверный ник или пароль.",
+    "auth/too-many-requests": "Слишком много попыток. Подождите немного и попробуйте снова.",
+    "auth/popup-closed-by-user": "Окно входа Google закрыто до завершения.",
+    "auth/popup-blocked": "Браузер заблокировал окно входа Google. Разрешите всплывающие окна.",
+    "auth/cancelled-popup-request": "Вход через Google отменён.",
+    "auth/network-request-failed": "Не удалось подключиться к сети. Проверьте интернет.",
+    "auth/operation-not-allowed": "Этот способ входа не включён в Firebase Authentication.",
+    "firestore/permission-denied": "Firestore запретил операцию. Опубликуйте актуальные firestore.rules, включая поля медиа и правила звонков.",
+    "permission-denied": "Firebase запретил операцию. Проверьте опубликованные правила Firestore.",
+    "unauthenticated": "Сессия входа истекла. Войдите в Azerta заново.",
+    "unavailable": "Firebase временно недоступен. Проверьте соединение и попробуйте ещё раз.",
+    "failed-precondition": "Firebase не настроен для этой операции. Проверьте, что Firestore создан и включён."
+  };
+  if (code === "auth/invalid-login-credentials") return messages["auth/invalid-credential"];
+  if (messages[code]) return messages[code];
+  if (/[А-Яа-яЁё]/.test(error?.message || "")) return error.message;
+  return code
+    ? `Ошибка Firebase (${code}). Проверьте опубликованные правила и консоль браузера.`
+    : "Что-то пошло не так. Попробуйте ещё раз.";
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  clearAuthError();
+  document.querySelectorAll(".auth-tab").forEach((tab) => {
+    const active = tab.dataset.authMode === mode;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  const signup = mode === "signup";
+  nameField.classList.toggle("hidden", !signup);
+  displayNameInput.required = signup;
+  passwordInput.autocomplete = signup ? "new-password" : "current-password";
+  authTitle.innerHTML = signup ? "Создайте место<br>для близких." : "Продолжим<br>разговор?";
+  authSubtitle.textContent = signup
+    ? "Придумайте ник и создайте свой аккаунт Azerta."
+    : "Войдите, чтобы снова быть на связи с близкими.";
+  authEyebrow.textContent = signup ? "НАЧНИТЕ СВОЮ ИСТОРИЮ" : "СНОВА РАДЫ ВАС ВИДЕТЬ";
+  authSubmit.querySelector("span:first-child").textContent = signup ? "Зарегистрироваться" : "Войти";
+}
+
+function initials(name = "?") {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] || "").join("").toUpperCase() || "?";
+}
+
+function avatarMarkup(person, sizeClass = "") {
+  const photo = person?.photoURL;
+  const name = person?.name || person?.nickname || "?";
+  if (photo) return `<img class="avatar-photo" src="${escapeHTML(photo)}" alt="">`;
+  const color = avatarColor(person?.uid || name);
+  return `<span class="avatar-initials ${sizeClass}" style="--avatar-color:${color}">${escapeHTML(initials(name))}</span>`;
+}
+
+function avatarColor(seed) {
+  const colors = ["#8576f5", "#ee8d7a", "#57bda8", "#db76a8", "#d4a84e", "#6e9de9", "#c477df", "#59a9b5"];
+  let hash = 0;
+  for (const char of String(seed)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return colors[hash % colors.length];
+}
+
+function applyAccent(color) {
+  const validColor = /^#[\da-f]{6}$/i.test(color) ? color : DEFAULT_ACCENT;
+  document.documentElement.style.setProperty("--accent", validColor);
+  document.documentElement.style.setProperty("--accent-bright", `color-mix(in srgb, ${validColor}, white 20%)`);
+  $("#accentColorPicker").value = validColor;
+  document.querySelectorAll(".accent-swatch").forEach((swatch) => {
+    swatch.classList.toggle("selected", swatch.dataset.accent.toLowerCase() === validColor.toLowerCase());
+  });
+  localStorage.setItem("azerta-accent", validColor);
+}
+
+async function saveAccent(color) {
+  applyAccent(color);
+  if (!currentUser) return;
+  try {
+    await updateDoc(doc(db, "users", currentUser.uid), { "appearance.accent": color });
+    currentProfile = { ...currentProfile, appearance: { ...currentProfile.appearance, accent: color } };
+  } catch (error) {
+    showToast(`Не удалось сохранить цвет: ${friendlyAuthError(error)}`, "error");
+  }
+}
+
+function showAppearanceError(message) {
+  const error = $("#appearanceError");
+  error.textContent = message;
+  error.classList.remove("hidden");
+}
+
+function clearAppearanceError() {
+  const error = $("#appearanceError");
+  error.textContent = "";
+  error.classList.add("hidden");
+}
+
+function updateAppearanceWallpaper() {
+  const wallpaperURL = activeChannel ? "" : activeChatData?.wallpapers?.[currentUser?.uid];
+  const wallpaper = $("#chatWallpaper");
+  if (wallpaperURL) {
+    $("#chatWallpaperImage").src = wallpaperURL;
+    wallpaper.classList.remove("hidden");
+    $("#removeWallpaperButton").classList.remove("hidden");
+  } else {
+    $("#chatWallpaperImage").removeAttribute("src");
+    wallpaper.classList.add("hidden");
+    $("#removeWallpaperButton").classList.add("hidden");
+  }
+  const canChange = Boolean(activeChat && activeChatData && !activeChannel);
+  $("#wallpaperPickerLabel").classList.toggle("disabled", !canChange);
+  $("#wallpaperImageInput").disabled = !canChange;
+  const chatName = $("#chatHeaderName").textContent;
+  $("#wallpaperChatName").textContent = canChange
+    ? `Общий фон: ${chatName || "открытый чат"}`
+    : "Откройте чат, чтобы изменить фон";
+}
+
+function openAppearanceDialog() {
+  clearAppearanceError();
+  $("#settingsAvatarPreview").innerHTML = avatarMarkup(currentProfile);
+  updateSettingsVideoBanner(currentProfile).catch((error) => console.warn("Не удалось загрузить видео-баннер профиля.", error));
+  updateAppearanceWallpaper();
+  $("#chatActionsMenu").classList.add("hidden");
+  $("#profileMenu").classList.add("hidden");
+  appearanceDialog.classList.remove("hidden");
+}
+
+function closeAppearanceDialog() {
+  appearanceDialog.classList.add("hidden");
+  clearAppearanceError();
+  $("#appearanceProgress").classList.add("hidden");
+}
+
+async function optimizeAppearanceImage(file, maxDimension) {
+  const image = await createImageBitmap(file);
+  let scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+  try {
+    while (scale >= 0.25) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Браузер не смог обработать изображение.");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
+        const dataURL = canvas.toDataURL("image/jpeg", quality);
+        if (dataURL.length <= MAX_INLINE_APPEARANCE_CHARS) return dataURL;
+      }
+      scale *= 0.8;
+    }
+  } finally {
+    image.close();
+  }
+  throw new Error("Сожмите фото или выберите изображение меньшего размера.");
+}
+
+async function uploadAppearanceImage(file, kind) {
+  if (!file) return;
+  clearAppearanceError();
+  if (!file.type.startsWith("image/")) {
+    showAppearanceError("Выберите файл изображения.");
+    return;
+  }
+  const maxBytes = 20 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    showAppearanceError("Исходное изображение должно быть не больше 20 МБ.");
+    return;
+  }
+  if (kind === "wallpaper" && (!activeChat || !activeChatData)) {
+    showAppearanceError("Сначала откройте чат, для которого хотите установить фон.");
+    return;
+  }
+  const wallpaperChatId = kind === "wallpaper" ? activeChat : null;
+  const progress = $("#appearanceProgress");
+  const progressBar = progress.querySelector(".upload-track i");
+  const progressText = progress.querySelector("strong");
+  progress.classList.remove("hidden");
+  progress.querySelector("span").textContent = kind === "avatar" ? "Подготовка аватара" : "Подготовка фона";
+  progressBar.style.width = "35%";
+  progressText.textContent = "35%";
+  try {
+    const dataURL = await optimizeAppearanceImage(file, kind === "avatar" ? 512 : 1280);
+    progressBar.style.width = "75%";
+    progressText.textContent = "75%";
+    if (kind === "avatar") await saveAvatar(dataURL);
+    else await saveWallpaper(dataURL, wallpaperChatId);
+    progressBar.style.width = "100%";
+    progressText.textContent = "100%";
+  } catch (error) {
+    console.error("Не удалось сохранить фото оформления.", error);
+    showAppearanceError(error.message || friendlyAuthError(error));
+  } finally {
+    progress.classList.add("hidden");
+    progressBar.style.width = "0%";
+  }
+}
+
+async function saveAvatar(photoURL) {
+  await updateDoc(doc(db, "users", currentUser.uid), { photoURL });
+  await setDoc(doc(db, "userDirectory", currentUser.uid), { photoURL }, { merge: true });
+  currentProfile = { ...currentProfile, photoURL };
+  directoryCache.set(currentUser.uid, { ...directoryCache.get(currentUser.uid), photoURL });
+  $("#myAvatar").innerHTML = avatarMarkup(currentProfile);
+  $("#settingsAvatarPreview").innerHTML = avatarMarkup(currentProfile);
+  $("#mobileSettingsAvatar").innerHTML = avatarMarkup(currentProfile);
+  showToast("Фото профиля обновлено.");
+}
+
+async function removeAvatar() {
+  clearAppearanceError();
+  const providerPhoto = currentUser.providerData.find((provider) => provider.photoURL)?.photoURL || "";
+  try {
+    await updateDoc(doc(db, "users", currentUser.uid), { photoURL: providerPhoto, avatarPath: deleteField() });
+    await setDoc(doc(db, "userDirectory", currentUser.uid), { photoURL: providerPhoto }, { merge: true });
+    currentProfile = { ...currentProfile, photoURL: providerPhoto, avatarPath: "" };
+    directoryCache.set(currentUser.uid, { ...directoryCache.get(currentUser.uid), photoURL: providerPhoto });
+    $("#myAvatar").innerHTML = avatarMarkup(currentProfile);
+    $("#settingsAvatarPreview").innerHTML = avatarMarkup(currentProfile);
+    $("#mobileSettingsAvatar").innerHTML = avatarMarkup(currentProfile);
+    showToast("Фото профиля удалено.");
+  } catch (error) {
+    console.error("Не удалось удалить фото профиля.", error);
+    showAppearanceError(friendlyAuthError(error));
+  }
+}
+
+async function saveWallpaper(photoURL, chatId) {
+  if (!chatId || activeChannel) return;
+  await updateDoc(doc(db, "chats", chatId), {
+    [`wallpapers.${currentUser.uid}`]: photoURL,
+    [`wallpaperPaths.${currentUser.uid}`]: deleteField()
+  });
+  if (activeChat === chatId && activeChatData) {
+    activeChatData = {
+      ...activeChatData,
+      wallpapers: { ...activeChatData.wallpapers, [currentUser.uid]: photoURL }
+    };
+    updateAppearanceWallpaper();
+  }
+  showToast("Фото установлено на фон чата.");
+}
+
+async function removeWallpaper() {
+  if (!activeChat || !activeChatData || activeChannel) return;
+  clearAppearanceError();
+  try {
+    await updateDoc(doc(db, "chats", activeChat), {
+      [`wallpapers.${currentUser.uid}`]: deleteField(),
+      [`wallpaperPaths.${currentUser.uid}`]: deleteField()
+    });
+    const wallpapers = { ...activeChatData.wallpapers };
+    delete wallpapers[currentUser.uid];
+    activeChatData = { ...activeChatData, wallpapers };
+    updateAppearanceWallpaper();
+    showToast("Фон чата сброшен.");
+  } catch (error) {
+    console.error("Не удалось удалить фон чата.", error);
+    showAppearanceError(friendlyAuthError(error));
+  }
+}
+
+function probeVideoDuration(file) {
+  const sourceURL = URL.createObjectURL(file);
+  const probe = document.createElement("video");
+  probe.preload = "metadata";
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      probe.onloadedmetadata = null;
+      probe.onerror = null;
+      probe.removeAttribute("src");
+      URL.revokeObjectURL(sourceURL);
+    };
+    probe.onloadedmetadata = () => {
+      const duration = probe.duration;
+      cleanup();
+      resolve(duration);
+    };
+    probe.onerror = () => {
+      cleanup();
+      reject(new Error("Не удалось прочитать видео. Выберите MP4 или WebM."));
+    };
+    probe.src = sourceURL;
+    probe.load();
+  });
+}
+
+async function deleteVideoBannerChunks(uid, bannerId, chunkCount) {
+  if (!bannerId || !chunkCount) return;
+  for (let offset = 0; offset < chunkCount; offset += FIRESTORE_MEDIA_BATCH_CHUNKS) {
+    const batch = writeBatch(db);
+    const end = Math.min(chunkCount, offset + FIRESTORE_MEDIA_BATCH_CHUNKS);
+    for (let index = offset; index < end; index += 1) {
+      batch.delete(doc(db, "users", uid, "videoBanners", bannerId, "chunks", String(index)));
+    }
+    await batch.commit();
+  }
+}
+
+async function updateSettingsVideoBanner(profile) {
+  const preview = $("#settingsVideoBannerPreview");
+  const removeButton = $("#removeVideoBannerButton");
+  preview.pause();
+  preview.removeAttribute("src");
+  preview.classList.add("hidden");
+  removeButton.classList.toggle("hidden", !profile?.videoBannerReady);
+  if (!profile?.videoBannerReady || !profile.videoBannerId || !profile.videoBannerChunkCount) return;
+  const bannerURL = await loadChunkedAsset(
+    `users/${profile.uid}/videoBanners/${profile.videoBannerId}`,
+    collection(db, "users", profile.uid, "videoBanners", profile.videoBannerId, "chunks"),
+    profile.videoBannerChunkCount,
+    profile.videoBannerMimeType || "video/webm"
+  );
+  if (currentProfile?.videoBannerId !== profile.videoBannerId) return;
+  preview.src = bannerURL;
+  preview.classList.remove("hidden");
+  preview.load();
+  preview.play().catch((error) => console.warn("Не удалось запустить предпросмотр видео-баннера.", error));
+}
+
+async function updateChatVideoBanner(profile, chatId) {
+  const banner = $("#chatVideoBanner");
+  const video = $("#chatVideoBannerPlayer");
+  if (activeChannel || activeChat !== chatId || !profile?.videoBannerReady || !profile.videoBannerId || !profile.videoBannerChunkCount) {
+    if (activeChat === chatId) clearChatVideoBanner();
+    return;
+  }
+  const bannerURL = await loadChunkedAsset(
+    `users/${profile.uid}/videoBanners/${profile.videoBannerId}`,
+    collection(db, "users", profile.uid, "videoBanners", profile.videoBannerId, "chunks"),
+    profile.videoBannerChunkCount,
+    profile.videoBannerMimeType || "video/webm"
+  );
+  if (activeChat !== chatId || activeChannel || activePeerUid !== profile.uid) return;
+  video.src = bannerURL;
+  $("#chatVideoBannerLabel").textContent = profile.name || "Видео-баннер";
+  banner.classList.remove("hidden");
+  video.load();
+  video.play().catch((error) => console.warn("Не удалось воспроизвести видео-баннер собеседника.", error));
+}
+
+function clearChatVideoBanner() {
+  const video = $("#chatVideoBannerPlayer");
+  if (!video) return;
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+  $("#chatVideoBanner").classList.add("hidden");
+}
+
+async function uploadVideoBanner(file) {
+  if (!file) return;
+  clearAppearanceError();
+  if (!file.type.startsWith("video/")) {
+    showAppearanceError("Выберите видео в формате MP4 или WebM.");
+    return;
+  }
+  if (!file.size || file.size > 5 * 1024 * 1024) {
+    showAppearanceError("Размер видео-баннера должен быть не больше 5 МБ.");
+    return;
+  }
+  const progress = $("#appearanceProgress");
+  const progressBar = progress.querySelector(".upload-track i");
+  const progressText = progress.querySelector("strong");
+  progress.classList.remove("hidden");
+  progress.querySelector("span").textContent = "Сохранение видео-баннера";
+  const bannerId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  let chunkCount = 0;
+  try {
+    const duration = await probeVideoDuration(file);
+    if (!Number.isFinite(duration) || duration <= 0 || duration > 15) {
+      throw new Error("Видео должно длиться не более 15 секунд.");
+    }
+    const chunks = await encodeMediaChunks(file, (percent) => {
+      progressBar.style.width = `${percent}%`;
+      progressText.textContent = `${percent}%`;
+    });
+    chunkCount = chunks.length;
+    for (let offset = 0; offset < chunks.length; offset += FIRESTORE_MEDIA_BATCH_CHUNKS) {
+      const batch = writeBatch(db);
+      const group = chunks.slice(offset, offset + FIRESTORE_MEDIA_BATCH_CHUNKS);
+      group.forEach((data, index) => {
+        const chunkIndex = offset + index;
+        batch.set(doc(db, "users", currentUser.uid, "videoBanners", bannerId, "chunks", String(chunkIndex)), {
+          index: chunkIndex,
+          data
+        });
+      });
+      await batch.commit();
+      const percent = 80 + Math.round((offset + group.length) / chunks.length * 15);
+      progressBar.style.width = `${percent}%`;
+      progressText.textContent = `${percent}%`;
+    }
+    const bannerFields = {
+      videoBannerId: bannerId,
+      videoBannerChunkCount: chunks.length,
+      videoBannerMimeType: file.type || "video/webm",
+      videoBannerReady: true
+    };
+    const batch = writeBatch(db);
+    batch.update(doc(db, "users", currentUser.uid), bannerFields);
+    batch.set(doc(db, "userDirectory", currentUser.uid), bannerFields, { merge: true });
+    await batch.commit();
+    const oldBannerId = currentProfile.videoBannerId;
+    const oldChunkCount = currentProfile.videoBannerChunkCount;
+    currentProfile = { ...currentProfile, ...bannerFields };
+    directoryCache.set(currentUser.uid, { ...directoryCache.get(currentUser.uid), ...bannerFields });
+    await updateSettingsVideoBanner(currentProfile).catch((error) => {
+      console.warn("Баннер сохранён, но предпросмотр не загрузился.", error);
+    });
+    if (oldBannerId) {
+      await deleteVideoBannerChunks(currentUser.uid, oldBannerId, oldChunkCount)
+        .catch((error) => console.warn("Не удалось удалить прежний видео-баннер.", error));
+    }
+    showToast("Видео-баннер обновлён.");
+  } catch (error) {
+    if (chunkCount) {
+      await deleteVideoBannerChunks(currentUser.uid, bannerId, chunkCount)
+        .catch((cleanupError) => console.error("Не удалось очистить незавершённый видео-баннер.", cleanupError));
+    }
+    console.error("Не удалось сохранить видео-баннер.", error);
+    showAppearanceError(error.message || friendlyAuthError(error));
+  } finally {
+    progress.classList.add("hidden");
+    progressBar.style.width = "0%";
+  }
+}
+
+async function removeVideoBanner() {
+  if (!currentProfile?.videoBannerId) return;
+  clearAppearanceError();
+  const oldBannerId = currentProfile.videoBannerId;
+  const oldChunkCount = currentProfile.videoBannerChunkCount || 0;
+  const bannerFields = {
+    videoBannerId: "",
+    videoBannerChunkCount: 0,
+    videoBannerMimeType: "",
+    videoBannerReady: false
+  };
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, "users", currentUser.uid), bannerFields);
+    batch.set(doc(db, "userDirectory", currentUser.uid), bannerFields, { merge: true });
+    await batch.commit();
+    currentProfile = { ...currentProfile, ...bannerFields };
+    directoryCache.set(currentUser.uid, { ...directoryCache.get(currentUser.uid), ...bannerFields });
+    await updateSettingsVideoBanner(currentProfile);
+    await deleteVideoBannerChunks(currentUser.uid, oldBannerId, oldChunkCount);
+    showToast("Видео-баннер удалён.");
+  } catch (error) {
+    console.error("Не удалось удалить видео-баннер.", error);
+    showAppearanceError(friendlyAuthError(error));
+  }
+}
+
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function timeLabel(timestamp) {
+  const date = timestamp?.toDate ? timestamp.toDate() : timestamp instanceof Date ? timestamp : null;
+  if (!date) return "";
+  return new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" }).format(date);
+}
+
+function dateDividerLabel(timestamp) {
+  const date = timestamp?.toDate ? timestamp.toDate() : timestamp instanceof Date ? timestamp : new Date();
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return "Сегодня";
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "Вчера";
+  return new Intl.DateTimeFormat("ru-RU", { month: "long", day: "numeric" }).format(date);
+}
+
+function setBusy(button, busy, label) {
+  button.disabled = busy;
+  button.classList.toggle("is-loading", busy);
+  if (label) button.querySelector("span:first-child").textContent = label;
+}
+
+function validateNickname(nickname) {
+  return /^(?=.{3,24}$)(?!.*\.\.)[a-z0-9_][a-z0-9._]*[a-z0-9_]$/.test(nickname);
+}
+
+async function reserveNickname(nickname, uid) {
+  const claimRef = doc(db, "usernameClaims", nickname);
+  await runTransaction(db, async (transaction) => {
+    const claim = await transaction.get(claimRef);
+    if (claim.exists() && claim.data().uid !== uid) {
+      throw new Error("Этот ник уже занят. Выберите другой.");
+    }
+    if (!claim.exists()) transaction.set(claimRef, { uid });
+  });
+}
+
+async function writeUserProfile(user, { name, nickname } = {}) {
+  let userRef = doc(db, "users", user.uid);
+  let directoryRef = doc(db, "userDirectory", user.uid);
+  const stored = await getDoc(userRef);
+  let profile = stored.exists() ? stored.data() : null;
+  if (!profile) {
+    const display = name || user.displayName || "Пользователь Azerta";
+    let handle = nickname ? normalizeNickname(nickname) : "";
+    if (!handle) {
+      const base = (display.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase().replace(/[^a-z0-9._]/g, "").slice(0, 18) || "friend").replace(/^[._]+|[._]+$/g, "");
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const suffix = `${Math.floor(1000 + Math.random() * 9000)}`;
+        const candidate = `${base || "friend"}${suffix}`;
+        try {
+          await reserveNickname(candidate, user.uid);
+          handle = candidate;
+          break;
+        } catch (error) {
+          if (attempt === 29) throw error;
+        }
+      }
+    } else {
+      await reserveNickname(handle, user.uid);
+    }
+    profile = {
+      uid: user.uid,
+      name: display,
+      nickname: handle,
+      email: user.email || "",
+      photoURL: user.photoURL || "",
+      videoBannerId: "",
+      videoBannerChunkCount: 0,
+      videoBannerMimeType: "",
+      videoBannerReady: false,
+      isOnline: true,
+      lastActive: serverTimestamp()
+    };
+    await setDoc(userRef, profile);
+  } else {
+    profile = {
+      ...profile,
+      name: name || profile.name || user.displayName || "Пользователь Azerta",
+      nickname: profile.nickname || nickname || "",
+      email: user.email || profile.email || "",
+      photoURL: profile.photoURL?.startsWith("data:image/") ? profile.photoURL : user.photoURL || profile.photoURL || "",
+      videoBannerId: profile.videoBannerId || "",
+      videoBannerChunkCount: Number(profile.videoBannerChunkCount || 0),
+      videoBannerMimeType: profile.videoBannerMimeType || "",
+      videoBannerReady: Boolean(profile.videoBannerReady),
+      isOnline: true,
+      lastActive: serverTimestamp()
+    };
+    await updateDoc(userRef, {
+      name: profile.name,
+      nickname: profile.nickname,
+      email: profile.email,
+      photoURL: profile.photoURL,
+      videoBannerId: profile.videoBannerId,
+      videoBannerChunkCount: profile.videoBannerChunkCount,
+      videoBannerMimeType: profile.videoBannerMimeType,
+      videoBannerReady: profile.videoBannerReady,
+      avatarPath: deleteField(),
+      isOnline: true,
+      lastActive: serverTimestamp()
+    });
+  }
+  const directoryProfile = {
+    uid: user.uid,
+    name: profile.name,
+    nickname: profile.nickname,
+    nicknameLower: normalizeNickname(profile.nickname || ""),
+    photoURL: profile.photoURL,
+    videoBannerId: profile.videoBannerId || "",
+    videoBannerChunkCount: Number(profile.videoBannerChunkCount || 0),
+    videoBannerMimeType: profile.videoBannerMimeType || "",
+    videoBannerReady: Boolean(profile.videoBannerReady),
+    isOnline: true,
+    lastActive: serverTimestamp()
+  };
+  await setDoc(directoryRef, directoryProfile, { merge: true });
+  currentProfile = { ...profile, email: user.email || profile.email || "" };
+  directoryCache.set(user.uid, { ...directoryProfile, lastActive: profile.lastActive });
+  return currentProfile;
+}
+
+async function submitAuth(event) {
+  event.preventDefault();
+  clearAuthError();
+  const nickname = normalizeNickname(nicknameInput.value);
+  const password = passwordInput.value;
+  if (!validateNickname(nickname)) {
+    showAuthError("Ник должен содержать от 3 до 24 символов: латинские буквы, цифры, точки или подчёркивания.");
+    return;
+  }
+  if (password.length < 6) {
+    showAuthError("Пароль должен содержать не менее 6 символов.");
+    return;
+  }
+  setBusy(authSubmit, true, authMode === "signup" ? "Регистрация..." : "Входим...");
+  try {
+    if (authMode === "signup") {
+      const name = displayNameInput.value.trim();
+      if (!name) throw new Error("Укажите ваше имя.");
+      const credential = await createUserWithEmailAndPassword(auth, nicknameEmail(nickname), password);
+      try {
+        await updateProfile(credential.user, { displayName: name });
+        await writeUserProfile(credential.user, { name, nickname });
+      } catch (error) {
+        await deleteUser(credential.user);
+        throw error;
+      }
+    } else {
+      await signInWithEmailAndPassword(auth, nicknameEmail(nickname), password);
+    }
+    authForm.reset();
+  } catch (error) {
+    showAuthError(friendlyAuthError(error));
+  } finally {
+    setBusy(authSubmit, false, authMode === "signup" ? "Зарегистрироваться" : "Войти");
+  }
+}
+
+async function signInGoogle() {
+  clearAuthError();
+  const button = $("#googleSignIn");
+  button.disabled = true;
+  try {
+    const credential = await signInWithPopup(auth, new GoogleAuthProvider());
+    await writeUserProfile(credential.user);
+  } catch (error) {
+    showAuthError(friendlyAuthError(error));
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function ensureSignedInProfile(user) {
+  currentUser = user;
+  await writeUserProfile(user);
+  applyAccent(currentProfile.appearance?.accent || localStorage.getItem("azerta-accent") || DEFAULT_ACCENT);
+  authView.classList.add("hidden");
+  appView.classList.remove("hidden");
+  $("#myName").textContent = currentProfile.name;
+  $("#myNickname").textContent = `@${currentProfile.nickname}`;
+  $("#myAvatar").innerHTML = avatarMarkup(currentProfile);
+  $("#settingsAvatarPreview").innerHTML = avatarMarkup(currentProfile);
+  $("#mobileSettingsAvatar").innerHTML = avatarMarkup(currentProfile);
+  $("#mobileSettingsName").textContent = currentProfile.name;
+  $("#mobileSettingsNickname").textContent = `@${currentProfile.nickname}`;
+  updateSettingsVideoBanner(currentProfile).catch((error) => console.warn("Не удалось загрузить видео-баннер профиля.", error));
+  setMobileTab("chats");
+  listenForChats();
+  listenForCalls();
+  ensureUpdatesChannel().catch((error) => {
+    console.error("Не удалось подготовить канал обновлений.", error);
+    showToast(`Канал обновлений недоступен: ${friendlyAuthError(error)}`, "error");
+  });
+}
+
+function stopChatListeners() {
+  chatUnsubscribe?.();
+  messagesUnsubscribe?.();
+  typingUnsubscribe?.();
+  peerProfileUnsubscribe?.();
+  mediaObserver?.disconnect();
+  mediaObserver = null;
+  for (const cachedMedia of mediaObjectUrlCache.values()) {
+    Promise.resolve(cachedMedia).then((url) => URL.revokeObjectURL(url), () => {});
+  }
+  mediaObjectUrlCache.clear();
+  clearChatVideoBanner();
+  chatUnsubscribe = null;
+  messagesUnsubscribe = null;
+  typingUnsubscribe = null;
+  peerProfileUnsubscribe = null;
+  activePeerUid = null;
+  activeChannel = false;
+}
+
+function stopAppListeners() {
+  stopChatListeners();
+  chatListUnsubscribe?.();
+  callListUnsubscribe?.();
+  chatListUnsubscribe = null;
+  callListUnsubscribe = null;
+}
+
+function listenForChats() {
+  chatListUnsubscribe?.();
+  const chatsQuery = query(collection(db, "chats"), where("participants", "array-contains", currentUser.uid));
+  chatListUnsubscribe = onSnapshot(chatsQuery, async (snapshot) => {
+    chatListData = snapshot.docs.map((chatDoc) => ({ id: chatDoc.id, ...chatDoc.data() }));
+    chatListData.sort((a, b) => timestampMillis(b.updatedAt) - timestampMillis(a.updatedAt));
+    $("#chatCount").textContent = String(chatListData.length);
+    $("#emptyChats").classList.add("hidden");
+    await renderChatList();
+  }, (error) => showToast(`Не удалось загрузить чаты: ${friendlyAuthError(error)}`, "error"));
+}
+
+async function ensureUpdatesChannel() {
+  const channelRef = doc(db, "channels", UPDATES_CHANNEL_ID);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(channelRef);
+    if (!snapshot.exists()) {
+      transaction.set(channelRef, {
+        title: "Обновления Azerta",
+        createdBy: currentUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        lastMessage: null
+      });
+    }
+  });
+  const snapshot = await getDoc(channelRef);
+  if (snapshot.exists()) updatesChannelData = { id: snapshot.id, ...snapshot.data() };
+  await renderChatList();
+}
+
+function timestampMillis(timestamp) {
+  return timestamp?.toMillis ? timestamp.toMillis() : timestamp?.seconds ? timestamp.seconds * 1000 : 0;
+}
+
+async function getDirectoryUser(uid) {
+  if (directoryCache.has(uid)) return directoryCache.get(uid);
+  const snapshot = await getDoc(doc(db, "userDirectory", uid));
+  if (!snapshot.exists()) return { uid, name: "Пользователь Azerta", nickname: "" };
+  const user = snapshot.data();
+  directoryCache.set(uid, user);
+  return user;
+}
+
+async function renderChatList() {
+  const version = ++renderChatsVersion;
+  const rows = await Promise.all(chatListData.map(async (chat) => {
+    const otherId = chat.participants.find((uid) => uid !== currentUser.uid);
+    const person = otherId ? await getDirectoryUser(otherId) : { name: "Чат" };
+    return { chat, person: { ...person, name: chat.displayNames?.[currentUser.uid] || person.name } };
+  }));
+  if (version !== renderChatsVersion) return;
+  const channelPreview = updatesChannelData?.lastMessage?.text || "Новости и объявления Azerta";
+  const channelRow = `<button class="chat-row update-channel-row${activeChannel ? " selected" : ""}" type="button" data-updates-channel>
+    <span class="avatar chat-avatar updates-channel-avatar">✦</span>
+    <span class="chat-row-copy"><span class="chat-row-top"><strong>Обновления Azerta</strong><small>КАНАЛ</small></span>
+    <span class="chat-row-bottom"><span>${escapeHTML(channelPreview)}</span></span></span>
+  </button>`;
+  chatListElement.innerHTML = channelRow + rows.map(({ chat, person }) => {
+    const preview = messagePreview(chat.lastMessage);
+    const unread = Number(chat.unread?.[currentUser.uid] || 0);
+    const selected = activeChat === chat.id ? " selected" : "";
+    return `<button class="chat-row${selected}" type="button" data-chat-id="${escapeHTML(chat.id)}">
+      <span class="avatar chat-avatar">${avatarMarkup(person)}</span>
+      <span class="chat-row-copy"><span class="chat-row-top"><strong>${escapeHTML(person.name || "Пользователь Azerta")}</strong><time>${escapeHTML(timeLabel(chat.updatedAt))}</time></span>
+      <span class="chat-row-bottom"><span>${escapeHTML(preview)}</span>${unread ? `<i class="unread-badge">${unread > 99 ? "99+" : unread}</i>` : ""}</span></span>
+    </button>`;
+  }).join("");
+  chatListElement.querySelectorAll("[data-chat-id]").forEach((row) => {
+    row.addEventListener("click", () => openChat(row.dataset.chatId));
+  });
+  chatListElement.querySelector("[data-updates-channel]").addEventListener("click", openUpdatesChannel);
+  const unreadTotal = chatListData.reduce((total, chat) => total + Number(chat.unread?.[currentUser.uid] || 0), 0);
+  const badge = $("#mobileChatsBadge");
+  badge.textContent = unreadTotal > 99 ? "99+" : String(unreadTotal);
+  badge.classList.toggle("hidden", unreadTotal === 0);
+  renderMobileContacts();
+  renderMobileCalls();
+}
+
+async function renderMobileContacts() {
+  const version = ++mobileContactsRenderVersion;
+  const rows = await Promise.all(chatListData.map(async (chat) => {
+    const otherId = chat.participants.find((uid) => uid !== currentUser.uid);
+    const person = otherId ? await getDirectoryUser(otherId) : { name: "Пользователь Azerta" };
+    return { chat, person: { ...person, name: chat.displayNames?.[currentUser.uid] || person.name } };
+  }));
+  if (version !== mobileContactsRenderVersion) return;
+  mobileContactsList.innerHTML = rows.map(({ chat, person }) => `<button class="mobile-contact-row" type="button" data-contact-chat-id="${escapeHTML(chat.id)}">
+    <span class="avatar chat-avatar">${avatarMarkup(person)}</span>
+    <span class="mobile-action-copy"><strong>${escapeHTML(person.name || "Пользователь Azerta")}</strong><small>@${escapeHTML(person.nickname || "")}</small></span>
+    <span class="mobile-setting-chevron">›</span>
+  </button>`).join("");
+  mobileContactsList.querySelectorAll("[data-contact-chat-id]").forEach((row) => {
+    row.addEventListener("click", () => openChat(row.dataset.contactChatId));
+  });
+  $("#emptyContacts").classList.toggle("hidden", rows.length > 0);
+}
+
+async function renderMobileCalls() {
+  const version = ++mobileCallsRenderVersion;
+  const calls = [...callHistoryData]
+    .sort((a, b) => timestampMillis(b.createdAt) - timestampMillis(a.createdAt))
+    .slice(0, 40);
+  const rows = await Promise.all(calls.map(async (call) => {
+    const peerUid = call.participants?.find((uid) => uid !== currentUser.uid);
+    if (!peerUid) return null;
+    const person = await getDirectoryUser(peerUid);
+    const chatId = [...call.participants].sort().join("_");
+    const chat = chatListData.find((item) => item.id === chatId);
+    const name = chat?.displayNames?.[currentUser.uid] || person.name || person.nickname || "Пользователь Azerta";
+    const status = call.status === "ringing" || call.status === "preparing"
+      ? (call.calleeId === currentUser.uid ? "Входящий вызов" : "Исходящий вызов")
+      : call.status === "declined"
+        ? (call.calleeId === currentUser.uid ? "Пропущен" : "Отклонён")
+        : call.status === "ended" ? "Завершён" : "Вызов";
+    const direction = call.callerId === currentUser.uid ? "↗" : "↙";
+    const kind = call.kind === "video" ? "Видеозвонок" : "Аудиозвонок";
+    return `<div class="mobile-action-row">
+      <button class="mobile-action-main" type="button" data-call-chat-id="${escapeHTML(chatId)}">
+        <span class="avatar chat-avatar">${avatarMarkup(person)}</span>
+        <span class="mobile-action-copy"><strong>${escapeHTML(name)}</strong><small><i class="call-direction">${direction}</i>${escapeHTML(status)} · ${kind}</small></span>
+        <time>${escapeHTML(timeLabel(call.createdAt))}</time>
+      </button>
+      <button class="mobile-row-call" type="button" data-recall-peer="${escapeHTML(peerUid)}" data-recall-kind="${call.kind === "video" ? "video" : "audio"}" aria-label="Перезвонить ${escapeHTML(name)}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1.03-.24c1.13.37 2.34.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.6 21 3 13.4 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.23.2 2.44.57 3.57a1 1 0 0 1-.25 1.03l-2.22 2.2Z"/></svg>
+      </button>
+    </div>`;
+  }));
+  if (version !== mobileCallsRenderVersion) return;
+  mobileCallsList.innerHTML = rows.filter(Boolean).join("");
+  $("#emptyCalls").classList.toggle("hidden", mobileCallsList.childElementCount > 0);
+  mobileCallsList.querySelectorAll("[data-call-chat-id]").forEach((row) => {
+    row.addEventListener("click", () => openChat(row.dataset.callChatId));
+  });
+  mobileCallsList.querySelectorAll("[data-recall-peer]").forEach((button) => {
+    button.addEventListener("click", () => callMobilePeer(button.dataset.recallPeer, button.dataset.recallKind));
+  });
+}
+
+function setMobileTab(tab) {
+  const allowedTabs = ["chats", "calls", "contacts", "settings"];
+  if (!allowedTabs.includes(tab)) return;
+  appView.dataset.mobileTab = tab;
+  document.querySelectorAll(".mobile-nav-item").forEach((button) => {
+    const active = button.dataset.mobileTab === tab;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  $("#profileMenu").classList.add("hidden");
+  if (tab === "contacts") renderMobileContacts();
+  if (tab === "calls") renderMobileCalls();
+}
+
+async function callMobilePeer(peerUid, kind) {
+  if (callState) {
+    showToast("Сначала завершите текущий звонок.", "error");
+    return;
+  }
+  try {
+    const chatId = [currentUser.uid, peerUid].sort().join("_");
+    let chat = chatListData.find((item) => item.id === chatId);
+    if (!chat) {
+      const snapshot = await getDoc(doc(db, "chats", chatId));
+      if (!snapshot.exists()) {
+        showToast("Чат не найден. Добавьте человека на вкладке «Контакты».", "error");
+        return;
+      }
+      chat = { id: snapshot.id, ...snapshot.data() };
+      chatListData.push(chat);
+    }
+    await openChat(chatId);
+    if (activeChat === chatId && activeChatData) await beginCall(kind);
+  } catch (error) {
+    showToast(`Не удалось начать звонок: ${friendlyAuthError(error)}`, "error");
+  }
+}
+
+function messagePreview(message) {
+  if (!message) return "Начните разговор";
+  if (message.text) return message.text;
+  if (message.mediaType === "audio") return "🎙 Голосовое сообщение";
+  if (message.mediaType === "video-circle") return "◉ Видеокружок";
+  if (message.imageURL || message.imageChunkCount) return "Изображение";
+  return "Сообщение";
+}
+
+function formatDuration(seconds = 0) {
+  const total = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function resetContactDialog() {
+  contactLookupRequest += 1;
+  $("#addContactForm").reset();
+  contactError.textContent = "";
+  contactError.classList.add("hidden");
+  contactPreview.classList.add("hidden");
+  contactDisplayNameField.classList.add("hidden");
+  $("#contactDisplayName").required = false;
+  $("#createContactChat").classList.add("hidden");
+  $("#lookupContactButton").disabled = false;
+  contactLookupUser = null;
+}
+
+function openContactDialog() {
+  resetContactDialog();
+  addContactDialog.classList.remove("hidden");
+  contactNicknameInput.focus();
+}
+
+function closeContactDialog() {
+  addContactDialog.classList.add("hidden");
+  resetContactDialog();
+}
+
+async function lookupContact() {
+  const requestId = ++contactLookupRequest;
+  const nickname = normalizeNickname(contactNicknameInput.value);
+  contactError.classList.add("hidden");
+  contactPreview.classList.add("hidden");
+  contactDisplayNameField.classList.add("hidden");
+  $("#contactDisplayName").required = false;
+  $("#createContactChat").classList.add("hidden");
+  contactLookupUser = null;
+  if (!validateNickname(nickname)) {
+    contactError.textContent = "Введите точный ник длиной 3–24 символа.";
+    contactError.classList.remove("hidden");
+    return;
+  }
+  const lookupButton = $("#lookupContactButton");
+  lookupButton.disabled = true;
+  lookupButton.textContent = "Ищем...";
+  try {
+    const claim = await getDoc(doc(db, "usernameClaims", nickname));
+    if (requestId !== contactLookupRequest) return;
+    if (!claim.exists()) throw new Error("Пользователь с таким ником не найден.");
+    const uid = claim.data().uid;
+    if (uid === currentUser.uid) throw new Error("Это ваш ник. Введите ник другого человека.");
+    const personSnapshot = await getDoc(doc(db, "userDirectory", uid));
+    if (requestId !== contactLookupRequest) return;
+    if (!personSnapshot.exists()) throw new Error("Профиль пока недоступен. Попробуйте позже.");
+    contactLookupUser = personSnapshot.data();
+    $("#contactPreviewAvatar").innerHTML = avatarMarkup(contactLookupUser);
+    $("#contactPreviewName").textContent = contactLookupUser.name || "Пользователь Azerta";
+    $("#contactPreviewNickname").textContent = `@${contactLookupUser.nickname}`;
+    $("#contactDisplayName").value = contactLookupUser.name || contactLookupUser.nickname;
+    contactPreview.classList.remove("hidden");
+    contactDisplayNameField.classList.remove("hidden");
+    $("#contactDisplayName").required = true;
+    $("#createContactChat").classList.remove("hidden");
+    $("#contactDisplayName").focus();
+  } catch (error) {
+    contactError.textContent = error.code ? friendlyAuthError(error) : error.message;
+    contactError.classList.remove("hidden");
+  } finally {
+    if (requestId === contactLookupRequest) {
+      lookupButton.disabled = false;
+      lookupButton.textContent = "Проверить ник";
+    }
+  }
+}
+
+async function startChat(otherUid, displayName) {
+  try {
+    const participants = [currentUser.uid, otherUid].sort();
+    const chatId = participants.join("_");
+    const chatRef = doc(db, "chats", chatId);
+    const chatSnap = await getDoc(chatRef);
+    const person = contactLookupUser?.uid === otherUid ? contactLookupUser : await getDirectoryUser(otherUid);
+    const alias = displayName.trim() || person.name || person.nickname;
+    if (!chatSnap.exists()) {
+      await setDoc(chatRef, {
+        participants,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        lastMessage: null,
+        unread: { [currentUser.uid]: 0, [otherUid]: 0 },
+        displayNames: { [currentUser.uid]: alias }
+      });
+      activeChatData = { id: chatId, participants, displayNames: { [currentUser.uid]: alias } };
+    } else {
+      await updateDoc(chatRef, { [`displayNames.${currentUser.uid}`]: alias });
+    }
+    closeContactDialog();
+    await openChat(chatId);
+    if (!chatSnap.exists()) showToast("Чат создан. Напишите первое сообщение!");
+  } catch (error) {
+    showToast(`Не удалось создать чат: ${friendlyAuthError(error)}`, "error");
+  }
+}
+
+async function openChat(chatId) {
+  stopChatListeners();
+  activeChannel = false;
+  activeChat = chatId;
+  $("#chatActionsMenu").classList.add("hidden");
+  $("#chatHeaderActions").classList.remove("hidden");
+  setMobileTab("chats");
+  const cachedChat = chatListData.find((chat) => chat.id === chatId);
+  if (cachedChat) activeChatData = cachedChat;
+  else if (activeChatData?.id !== chatId) activeChatData = null;
+  $("#welcomeScreen").classList.add("hidden");
+  $("#chatScreen").classList.remove("hidden");
+  appView.classList.add("chat-open");
+  chatListElement.querySelectorAll(".chat-row").forEach((row) => row.classList.toggle("selected", row.dataset.chatId === chatId));
+  messagesElement.innerHTML = `  <div class="message-loading"><span></span><span></span><span></span></div>`;
+  const chatRef = doc(db, "chats", chatId);
+  chatUnsubscribe = onSnapshot(chatRef, async (snapshot) => {
+    if (!snapshot.exists()) return;
+    activeChatData = { id: snapshot.id, ...snapshot.data() };
+    const otherUid = activeChatData.participants.find((uid) => uid !== currentUser.uid);
+    const person = await getDirectoryUser(otherUid);
+    if (activeChat !== chatId) return;
+    if (activePeerUid !== otherUid) {
+      peerProfileUnsubscribe?.();
+      activePeerUid = otherUid;
+      peerProfileUnsubscribe = onSnapshot(doc(db, "userDirectory", otherUid), (profileSnapshot) => {
+        if (!profileSnapshot.exists()) return;
+        const freshProfile = profileSnapshot.data();
+        directoryCache.set(otherUid, freshProfile);
+        if (activeChat !== chatId) return;
+        $("#chatHeaderName").textContent = activeChatData.displayNames?.[currentUser.uid] || freshProfile.name || "Пользователь Azerta";
+        $("#chatHeaderAvatar").innerHTML = avatarMarkup(freshProfile);
+        $("#chatHeaderStatus").innerHTML = `<i class="${freshProfile.isOnline ? "online-dot" : "offline-dot"}"></i> ${freshProfile.isOnline ? "В сети" : "Не в сети"}`;
+        updateChatVideoBanner(freshProfile, chatId).catch((error) => console.warn("Не удалось загрузить видео-баннер собеседника.", error));
+        renderChatList();
+      }, (error) => console.warn("Не удалось обновить профиль собеседника.", error));
+    }
+    $("#chatHeaderName").textContent = activeChatData.displayNames?.[currentUser.uid] || person.name || "Пользователь Azerta";
+    $("#chatHeaderAvatar").innerHTML = avatarMarkup(person);
+    const presence = person.isOnline ? "В сети" : "Не в сети";
+    $("#chatHeaderStatus").innerHTML = `<i class="${person.isOnline ? "online-dot" : "offline-dot"}"></i> ${presence}`;
+    updateChatVideoBanner(person, chatId).catch((error) => console.warn("Не удалось загрузить видео-баннер собеседника.", error));
+    updateAppearanceWallpaper();
+    if (Number(activeChatData.unread?.[currentUser.uid] || 0) > 0) {
+      updateDoc(chatRef, { [`unread.${currentUser.uid}`]: 0 }).catch((error) => showToast(`Не удалось обновить счётчик сообщений: ${friendlyAuthError(error)}`, "error"));
+    }
+    renderChatList();
+  }, (error) => showToast(`Чат недоступен: ${friendlyAuthError(error)}`, "error"));
+  const channelConversation = activeChannel;
+  const messagesQuery = query(collection(db, "chats", chatId, "messages"), orderBy("createdAt", "asc"));
+  messagesUnsubscribe = onSnapshot(messagesQuery, (snapshot) => {
+    renderMessages(snapshot.docs);
+    const unreadDocs = channelConversation ? [] : snapshot.docs.filter((item) => item.data().mediaReady !== false
+      && item.data().senderId !== currentUser.uid
+      && !(item.data().readBy || []).includes(currentUser.uid));
+    unreadDocs.forEach((item) => updateDoc(item.ref, { readBy: arrayUnion(currentUser.uid) }).catch((error) => console.warn("Не удалось обновить отметку о прочтении.", error)));
+  }, (error) => {
+    showToast(`Не удалось загрузить сообщения: ${friendlyAuthError(error)}`, "error");
+    messagesElement.innerHTML = `<div class="chat-error">Не удалось загрузить переписку. Проверьте правила Firestore.</div>`;
+  });
+  typingUnsubscribe = onSnapshot(collection(db, "chats", chatId, "typing"), async (snapshot) => {
+    const other = snapshot.docs.find((item) => item.id !== currentUser.uid && !item.data().idle && Date.now() - timestampMillis(item.data().updatedAt) < 12000);
+    if (!other) {
+      typingIndicator.classList.add("hidden");
+      return;
+    }
+    const person = await getDirectoryUser(other.id);
+    typingIndicator.querySelector("span:last-child").textContent = `${person.name || "Пользователь"} печатает`;
+    typingIndicator.classList.remove("hidden");
+  }, (error) => console.warn("Не удалось подписаться на статус набора текста.", error));
+}
+
+function openUpdatesChannel() {
+  stopChatListeners();
+  activeChannel = true;
+  activeChat = UPDATES_CHAT_ID;
+  activeChatData = updatesChannelData || { id: UPDATES_CHANNEL_ID, title: "Обновления Azerta" };
+  $("#chatActionsMenu").classList.add("hidden");
+  $("#chatHeaderActions").classList.add("hidden");
+  $("#chatHeaderName").textContent = "Обновления Azerta";
+  $("#chatHeaderAvatar").innerHTML = `<span class="channel-header-mark">✦</span>`;
+  $("#chatHeaderStatus").textContent = "Официальный канал";
+  $("#welcomeScreen").classList.add("hidden");
+  $("#chatScreen").classList.remove("hidden");
+  $("#chatWallpaper").classList.add("hidden");
+  $("#chatVideoBanner").classList.add("hidden");
+  $("#typingIndicator").classList.add("hidden");
+  appView.classList.add("chat-open");
+  setMobileTab("chats");
+  messagesElement.innerHTML = `<div class="message-loading"><span></span><span></span><span></span></div>`;
+
+  const channelRef = doc(db, "channels", UPDATES_CHANNEL_ID);
+  chatUnsubscribe = onSnapshot(channelRef, (snapshot) => {
+    if (!snapshot.exists()) return;
+    updatesChannelData = { id: snapshot.id, ...snapshot.data() };
+    activeChatData = updatesChannelData;
+    renderChatList();
+  }, (error) => showToast(`Канал недоступен: ${friendlyAuthError(error)}`, "error"));
+  const messagesQuery = query(collection(db, "channels", UPDATES_CHANNEL_ID, "messages"), orderBy("createdAt", "asc"));
+  messagesUnsubscribe = onSnapshot(messagesQuery, (snapshot) => {
+    renderMessages(snapshot.docs);
+  }, (error) => {
+    showToast(`Не удалось загрузить обновления: ${friendlyAuthError(error)}`, "error");
+    messagesElement.innerHTML = `<div class="chat-error">Не удалось загрузить канал. Проверьте правила Firestore.</div>`;
+  });
+}
+
+function renderMessages(messageDocs) {
+  const previousScroll = messagesElement.scrollHeight - messagesElement.scrollTop - messagesElement.clientHeight;
+  const mediaCollection = activeChannel ? "channels" : "chats";
+  const mediaParentId = activeChannel ? UPDATES_CHANNEL_ID : activeChat;
+  const visible = messageDocs.filter((item) => item.data().mediaReady !== false
+    && !(item.data().hiddenFor || []).includes(currentUser.uid));
+  let lastDate = "";
+  const markup = visible.map((item) => {
+    const message = item.data();
+    const mine = message.senderId === currentUser.uid;
+    const timestamp = message.createdAt?.toDate ? message.createdAt.toDate() : new Date();
+    const dateKey = timestamp.toDateString();
+    let divider = "";
+    if (dateKey !== lastDate) {
+      divider = `<div class="date-divider"><span>${escapeHTML(dateDividerLabel(timestamp))}</span></div>`;
+      lastDate = dateKey;
+    }
+    const imageMarkup = message.imageURL
+      ? `<button class="message-image-button" type="button" data-image-url="${escapeHTML(message.imageURL)}"><img class="message-image" src="${escapeHTML(message.imageURL)}" alt="Изображение из чата" loading="lazy"></button>`
+      : message.imageChunkCount
+      ? `<button class="message-image-button" type="button" data-firestore-image data-media-chat-id="${escapeHTML(activeChat)}" data-media-collection="${mediaCollection}" data-media-parent-id="${escapeHTML(mediaParentId)}" data-media-message-id="${escapeHTML(item.id)}" data-media-kind="image" data-media-mime="${escapeHTML(message.imageMimeType || "image/jpeg")}" data-media-chunk-count="${message.imageChunkCount}"><img class="message-image" data-firestore-media data-media-chat-id="${escapeHTML(activeChat)}" data-media-collection="${mediaCollection}" data-media-parent-id="${escapeHTML(mediaParentId)}" data-media-message-id="${escapeHTML(item.id)}" data-media-kind="image" data-media-mime="${escapeHTML(message.imageMimeType || "image/jpeg")}" data-media-chunk-count="${message.imageChunkCount}" alt="Изображение из чата" loading="lazy"></button>`
+        : "";
+    const audioMarkup = message.mediaType === "audio" && (message.mediaURL || message.mediaChunkCount)
+      ? `<div class="voice-message"><span class="voice-icon">🎙</span><audio controls preload="none"${message.mediaURL ? ` src="${escapeHTML(message.mediaURL)}"` : ` data-firestore-media data-media-chat-id="${escapeHTML(activeChat)}" data-media-collection="${mediaCollection}" data-media-parent-id="${escapeHTML(mediaParentId)}" data-media-message-id="${escapeHTML(item.id)}" data-media-kind="media" data-media-mime="${escapeHTML(message.mediaMimeType || "audio/webm")}" data-media-chunk-count="${message.mediaChunkCount}"`}></audio><small>${formatDuration(message.duration)}</small></div>`
+      : "";
+    const videoMarkup = message.mediaType === "video-circle" && (message.mediaURL || message.mediaChunkCount)
+      ? `<div class="video-circle-wrap"><video class="video-circle" playsinline preload="none"${message.mediaURL ? ` src="${escapeHTML(message.mediaURL)}"` : ` data-firestore-media data-media-chat-id="${escapeHTML(activeChat)}" data-media-collection="${mediaCollection}" data-media-parent-id="${escapeHTML(mediaParentId)}" data-media-message-id="${escapeHTML(item.id)}" data-media-kind="media" data-media-mime="${escapeHTML(message.mediaMimeType || "video/webm")}" data-media-chunk-count="${message.mediaChunkCount}"`} aria-label="Видеокружок"></video><button class="video-circle-toggle" type="button" aria-label="Воспроизвести видеокружок">▶</button><span class="video-circle-duration">${formatDuration(message.duration)}</span></div>`
+      : "";
+    const body = message.deleted
+      ? `<span class="deleted-message">Сообщение удалено</span>`
+      : `${message.text ? `<p>${escapeHTML(message.text).replace(/\n/g, "<br>")}</p>` : ""}${imageMarkup}${audioMarkup}${videoMarkup}`;
+    const receipt = mine ? `<span class="receipt${(message.readBy || []).length > 1 ? " seen" : ""}" title="${(message.readBy || []).length > 1 ? "Просмотрено" : "Отправлено"}">${(message.readBy || []).length > 1 ? "✓✓" : "✓"}</span>` : "";
+    const controls = !message.deleted ? `<span class="message-actions"><button type="button" data-delete-for-me="${escapeHTML(item.id)}" title="Удалить у себя">Удалить</button>${mine ? `<button type="button" data-delete-everyone="${escapeHTML(item.id)}" title="Удалить у всех">У всех</button>` : ""}</span>` : "";
+    return `${divider}<article class="message-row${mine ? " mine" : ""}" data-message-id="${escapeHTML(item.id)}">
+      ${mine ? "" : `<span class="avatar message-avatar">${avatarMarkup({ uid: message.senderId, name: message.senderName })}</span>`}
+      <div class="message-content"><div class="message-meta">${mine ? "" : `<strong>${escapeHTML(message.senderName || "Пользователь Azerta")}</strong>`}<time>${escapeHTML(timeLabel(message.createdAt))}</time></div>
+      <div class="message-bubble">${body}<div class="message-foot">${receipt}${controls}</div></div></div>
+    </article>`;
+  }).join("");
+  messagesElement.innerHTML = markup || `<div class="messages-empty"><span class="empty-message-mark">✳</span><strong>Здесь пока тихо</strong><span>Отправьте приветственное сообщение.</span></div>`;
+  messagesElement.querySelectorAll("[data-image-url]").forEach((button) => button.addEventListener("click", () => showImage(button.dataset.imageUrl)));
+  messagesElement.querySelectorAll("[data-firestore-image]").forEach((button) => button.addEventListener("click", () => {
+    loadFirestoreMedia(button).then(showImage).catch((error) => showToast(`Не удалось открыть изображение: ${friendlyAuthError(error)}`, "error"));
+  }));
+  messagesElement.querySelectorAll(".video-circle-toggle").forEach((button) => {
+    const video = button.parentElement.querySelector(".video-circle");
+    const togglePlayback = () => {
+      if (video.paused) {
+        const playTask = video.hasAttribute("data-firestore-media") && video.dataset.mediaLoaded !== "true"
+          ? hydrateFirestoreMedia(video, true)
+          : video.play();
+        playTask.catch((error) => showToast(`Не удалось воспроизвести видеокружок: ${friendlyAuthError(error)}`, "error"));
+      } else {
+        video.pause();
+      }
+    };
+    button.addEventListener("click", togglePlayback);
+    video.addEventListener("click", togglePlayback);
+    video.addEventListener("play", () => button.classList.add("hidden"));
+    video.addEventListener("pause", () => button.classList.remove("hidden"));
+    video.addEventListener("ended", () => button.classList.remove("hidden"));
+  });
+  observeFirestoreMedia();
+  messagesElement.querySelectorAll("[data-delete-for-me]").forEach((button) => button.addEventListener("click", () => deleteMessage(button.dataset.deleteForMe, false)));
+  messagesElement.querySelectorAll("[data-delete-everyone]").forEach((button) => button.addEventListener("click", () => deleteMessage(button.dataset.deleteEveryone, true)));
+  if (previousScroll < 120) messagesElement.scrollTop = messagesElement.scrollHeight;
+}
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  const stride = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += stride) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + stride));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+function disposeMediaCacheForMessage(parentCollection, parentId, messageId) {
+  const prefix = `${parentCollection}/${parentId}/${messageId}/`;
+  for (const [key, cachedMedia] of mediaObjectUrlCache) {
+    if (!key.startsWith(prefix)) continue;
+    Promise.resolve(cachedMedia).then((url) => URL.revokeObjectURL(url), () => {});
+    mediaObjectUrlCache.delete(key);
+  }
+}
+
+function loadChunkedAsset(cacheKey, chunksRef, expectedCount, mimeType) {
+  if (!mediaObjectUrlCache.has(cacheKey)) {
+    const loadTask = (async () => {
+      if (!expectedCount) throw new Error("Вложение неполное или недоступно.");
+      const parts = [];
+      for (let offset = 0; offset < expectedCount; offset += 4) {
+        const indexes = Array.from({ length: Math.min(4, expectedCount - offset) }, (_, index) => offset + index);
+        const snapshots = await Promise.all(indexes.map((index) => getDoc(doc(chunksRef, String(index)))));
+        snapshots.forEach((snapshot, position) => {
+          if (!snapshot.exists() || snapshot.data().index !== indexes[position]) {
+            throw new Error("Вложение неполное или недоступно.");
+          }
+          parts.push(base64ToBytes(snapshot.data().data));
+        });
+      }
+      return URL.createObjectURL(new Blob(parts, { type: mimeType }));
+    })();
+    mediaObjectUrlCache.set(cacheKey, loadTask);
+    loadTask.catch(() => {
+      if (mediaObjectUrlCache.get(cacheKey) === loadTask) mediaObjectUrlCache.delete(cacheKey);
+    });
+  }
+  return mediaObjectUrlCache.get(cacheKey);
+}
+
+function loadFirestoreMedia(element) {
+  const {
+    mediaChatId: chatId,
+    mediaParentId: parentId,
+    mediaCollection: parentCollection = "chats",
+    mediaMessageId: messageId,
+    mediaKind: kind
+  } = element.dataset;
+  const containerId = parentId || chatId;
+  const cacheKey = `${parentCollection}/${containerId}/${messageId}/${kind}`;
+  const expectedCount = Number(element.dataset.mediaChunkCount);
+  const mimeType = element.dataset.mediaMime || (kind === "image" ? "image/jpeg" : "application/octet-stream");
+  return loadChunkedAsset(cacheKey, collection(db, parentCollection, containerId, "messages", messageId, "chunks"), expectedCount, mimeType);
+}
+
+async function hydrateFirestoreMedia(element, resumePlayback = false) {
+  if (element.dataset.mediaLoaded === "true") return;
+  if (resumePlayback) element.dataset.playAfterLoad = "true";
+  const url = await loadFirestoreMedia(element);
+  if (!element.isConnected || element.dataset.mediaChatId !== activeChat) return;
+  element.src = url;
+  element.dataset.mediaLoaded = "true";
+  if (element instanceof HTMLMediaElement) element.load();
+  if (element.dataset.playAfterLoad === "true" && element instanceof HTMLMediaElement) {
+    delete element.dataset.playAfterLoad;
+    await element.play();
+  }
+}
+
+function observeFirestoreMedia() {
+  mediaObserver?.disconnect();
+  const mediaElements = messagesElement.querySelectorAll("[data-firestore-media]");
+  const startLoading = (element) => {
+    hydrateFirestoreMedia(element).catch((error) => {
+      console.error("Не удалось прочитать вложение из Firestore.", error);
+      showToast(`Не удалось загрузить вложение: ${friendlyAuthError(error)}`, "error");
+    });
+  };
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        observer.unobserve(entry.target);
+        startLoading(entry.target);
+      });
+    }, { root: messagesElement, rootMargin: "160px" });
+    mediaObserver = observer;
+    mediaElements.forEach((element) => observer.observe(element));
+  } else {
+    mediaElements.forEach(startLoading);
+  }
+  mediaElements.forEach((element) => {
+    if (!(element instanceof HTMLMediaElement)) return;
+    element.addEventListener("play", () => {
+      if (element.dataset.mediaLoaded === "true") return;
+      element.pause();
+      hydrateFirestoreMedia(element, true).catch((error) => {
+        console.error("Не удалось подготовить воспроизведение вложения.", error);
+        showToast(`Не удалось воспроизвести вложение: ${friendlyAuthError(error)}`, "error");
+      });
+    });
+  });
+}
+
+async function sendMessage(event) {
+  event.preventDefault();
+  const text = messageInput.value.trim();
+  if (!activeChat || !text) return;
+  messageInput.value = "";
+  resizeMessageInput();
+  await saveMessage({ text });
+  clearTyping();
+}
+
+async function saveMessage({
+  text = "",
+  imageURL = "",
+  mediaURL = "",
+  mediaType = "",
+  duration = 0,
+  assetBlob = null,
+  assetKind = "",
+  onProgress = () => {}
+}) {
+  if (!activeChat || (!text && !imageURL && !mediaURL && !assetBlob)) return;
+  const isChannel = activeChannel;
+  const chatId = activeChat;
+  const otherId = isChannel ? null : activeChatData?.participants.find((uid) => uid !== currentUser.uid);
+  if (!isChannel && !otherId) return;
+  const parentCollection = isChannel ? "channels" : "chats";
+  const parentId = isChannel ? UPDATES_CHANNEL_ID : chatId;
+  const parentRef = doc(db, parentCollection, parentId);
+  const messageCollection = collection(db, parentCollection, parentId, "messages");
+  const messageRef = doc(messageCollection);
+  const chunksCollection = collection(db, parentCollection, parentId, "messages", messageRef.id, "chunks");
+  let assetChunks = [];
+  let parentCreated = false;
+  try {
+    const isImage = assetKind === "image";
+    assetChunks = assetBlob ? await encodeMediaChunks(assetBlob, onProgress) : [];
+    if (assetBlob && !assetChunks.length) throw new Error("Выбран пустой файл.");
+    const messageData = {
+      senderId: currentUser.uid,
+      senderName: currentProfile.name,
+      text,
+      imageURL,
+      mediaURL,
+      mediaType,
+      imageChunkCount: isImage ? assetChunks.length : 0,
+      imageMimeType: isImage ? assetBlob.type || "image/jpeg" : "",
+      mediaChunkCount: assetBlob && !isImage ? assetChunks.length : 0,
+      mediaMimeType: assetBlob && !isImage ? assetBlob.type || "application/octet-stream" : "",
+      duration,
+      mediaReady: !assetBlob,
+      createdAt: serverTimestamp(),
+      readBy: [currentUser.uid],
+      hiddenFor: [],
+      deleted: false
+    };
+    const lastMessage = {
+        text: text || "",
+        imageURL: imageURL || (isImage ? "firestore-media" : ""),
+        mediaType,
+        senderId: currentUser.uid,
+        senderName: currentProfile.name
+    };
+    const updateChat = (batch) => {
+      if (isChannel) {
+        batch.update(parentRef, { lastMessage, updatedAt: serverTimestamp() });
+        return;
+      }
+      batch.update(parentRef, {
+        lastMessage,
+        lastSenderId: currentUser.uid,
+        updatedAt: serverTimestamp(),
+        [`unread.${otherId}`]: increment(1),
+        [`unread.${currentUser.uid}`]: 0
+      });
+    };
+
+    if (assetChunks.length) {
+      const messageBatch = writeBatch(db);
+      messageBatch.set(messageRef, messageData);
+      await messageBatch.commit();
+      parentCreated = true;
+
+      for (let offset = 0; offset < assetChunks.length; offset += FIRESTORE_MEDIA_BATCH_CHUNKS) {
+        const batch = writeBatch(db);
+        const group = assetChunks.slice(offset, offset + FIRESTORE_MEDIA_BATCH_CHUNKS);
+        group.forEach((data, index) => {
+          const chunkIndex = offset + index;
+          batch.set(doc(chunksCollection, String(chunkIndex)), {
+            index: chunkIndex,
+            data
+          });
+        });
+        await batch.commit();
+        onProgress(80 + Math.round((offset + group.length) / assetChunks.length * 10));
+      }
+
+      const finalizeBatch = writeBatch(db);
+      finalizeBatch.update(messageRef, { mediaReady: true });
+      updateChat(finalizeBatch);
+      await finalizeBatch.commit();
+    } else {
+      const batch = writeBatch(db);
+      batch.set(messageRef, messageData);
+      updateChat(batch);
+      await batch.commit();
+    }
+    onProgress(100);
+    return messageRef;
+  } catch (error) {
+    console.error("Firestore не сохранил сообщение.", error);
+    if (parentCreated) {
+      try {
+        const cleanupBatch = writeBatch(db);
+        cleanupBatch.update(messageRef, {
+          text: "",
+          imageURL: "",
+          mediaURL: "",
+          imageChunkCount: 0,
+          imageMimeType: "",
+          mediaChunkCount: 0,
+          mediaMimeType: "",
+          deleted: true
+        });
+        assetChunks.forEach((_, index) => {
+          cleanupBatch.delete(doc(chunksCollection, String(index)));
+        });
+        await cleanupBatch.commit();
+      } catch (cleanupError) {
+        console.error("Не удалось очистить незавершённое вложение.", cleanupError);
+      }
+    }
+    showToast(`Сообщение не отправлено: ${friendlyAuthError(error)}`, "error");
+    if (text) messageInput.value = text;
+  }
+}
+
+async function deleteMessage(messageId, forEveryone) {
+  if (!activeChat) return;
+  const parentCollection = activeChannel ? "channels" : "chats";
+  const parentId = activeChannel ? UPDATES_CHANNEL_ID : activeChat;
+  const messageRef = doc(db, parentCollection, parentId, "messages", messageId);
+  const chunksCollection = collection(db, parentCollection, parentId, "messages", messageId, "chunks");
+  try {
+    const message = await getDoc(messageRef);
+    if (!message.exists()) return;
+    const data = message.data();
+    if (forEveryone) {
+      if (data.senderId !== currentUser.uid) return;
+      const batch = writeBatch(db);
+      batch.update(messageRef, {
+        text: "",
+        imageURL: "",
+        mediaURL: "",
+        imageChunkCount: 0,
+        imageMimeType: "",
+        mediaChunkCount: 0,
+        mediaMimeType: "",
+        deleted: true
+      });
+      const chunkCount = Math.max(data.imageChunkCount || 0, data.mediaChunkCount || 0);
+      for (let index = 0; index < chunkCount; index += 1) {
+        batch.delete(doc(chunksCollection, String(index)));
+      }
+      await batch.commit();
+      disposeMediaCacheForMessage(parentCollection, parentId, messageId);
+      showToast("Сообщение удалено у всех.");
+    } else {
+      await updateDoc(messageRef, { hiddenFor: arrayUnion(currentUser.uid) });
+      showToast(activeChannel ? "Сообщение скрыто у вас." : "Сообщение удалено из вашего чата.");
+    }
+  } catch (error) {
+    showToast(`Не удалось удалить сообщение: ${friendlyAuthError(error)}`, "error");
+  }
+}
+
+function resizeMessageInput() {
+  messageInput.style.height = "auto";
+  messageInput.style.height = `${Math.min(messageInput.scrollHeight, 140)}px`;
+}
+
+function updateTyping() {
+  if (!activeChat || activeChannel) return;
+  const typingRef = doc(db, "chats", activeChat, "typing", currentUser.uid);
+  setDoc(typingRef, { updatedAt: serverTimestamp() }).catch((error) => console.warn("Не удалось обновить статус набора текста.", error));
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => clearTyping(), 2300);
+}
+
+function clearTyping() {
+  clearTimeout(typingTimer);
+  if (!activeChat || !currentUser || activeChannel) return;
+  deleteDoc(doc(db, "chats", activeChat, "typing", currentUser.uid))
+    .catch((error) => console.warn("Не удалось сбросить статус набора текста.", error));
+}
+
+function uploadImage(file) {
+  if (!activeChat || !file) return;
+  if (!file.size) {
+    showToast("Выбран пустой файл.", "error");
+    return;
+  }
+  if (!file.type.startsWith("image/")) {
+    showToast("Выберите изображение.", "error");
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    showToast("Размер изображения должен быть не больше 10 МБ.", "error");
+    return;
+  }
+  uploadChatMedia(file, { imageURL: true, fileName: file.name });
+}
+
+function encodeMediaChunks(blob, onProgress) {
+  const chunks = [];
+  const count = Math.ceil(blob.size / FIRESTORE_MEDIA_CHUNK_SIZE);
+  return (async () => {
+    for (let index = 0; index < count; index += 1) {
+      const start = index * FIRESTORE_MEDIA_CHUNK_SIZE;
+      const end = Math.min(blob.size, start + FIRESTORE_MEDIA_CHUNK_SIZE);
+      const bytes = new Uint8Array(await blob.slice(start, end).arrayBuffer());
+      chunks.push(bytesToBase64(bytes));
+      onProgress(Math.round((index + 1) / count * 80));
+    }
+    return chunks;
+  })();
+}
+
+async function uploadChatMedia(blob, { imageURL = false, mediaType = "", duration = 0, fileName = "" } = {}) {
+  const chatId = activeChat;
+  if (!chatId) return;
+  if (!blob.size) {
+    showToast("Запись пустая. Запишите сообщение ещё раз.", "error");
+    return;
+  }
+  if (blob.size > 25 * 1024 * 1024) {
+    showToast("Размер файла должен быть не больше 25 МБ.", "error");
+    return;
+  }
+  const progressBar = uploadStatus.querySelector(".upload-track i");
+  const progressText = uploadStatus.querySelector("strong");
+  uploadStatus.classList.remove("hidden");
+  uploadStatus.querySelector("span").textContent = imageURL ? `Сохранение ${fileName}` : "Сохранение записи";
+  progressBar.style.width = "0%";
+  progressText.textContent = "0%";
+  await saveMessage({
+    assetBlob: blob,
+    assetKind: imageURL ? "image" : mediaType,
+    mediaType: imageURL ? "" : mediaType,
+    duration,
+    onProgress(percent) {
+      progressBar.style.width = `${percent}%`;
+      progressText.textContent = `${percent}%`;
+    }
+  });
+  uploadStatus.classList.add("hidden");
+  if (imageURL) imageInput.value = "";
+}
+
+function startMediaRecording(kind) {
+  if (!activeChat || mediaRecorder || mediaPermissionPending) return;
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    showToast("Запись не поддерживается этим браузером. Откройте Azerta в актуальном браузере по HTTPS.", "error");
+    return;
+  }
+  recordingKind = kind;
+  recordingChatId = activeChat;
+  mediaPermissionPending = true;
+  const constraints = kind === "video-circle"
+    ? { audio: true, video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } }
+    : { audio: true, video: false };
+  navigator.mediaDevices.getUserMedia(constraints).then((stream) => {
+    recordingStream = stream;
+    recordingChunks = [];
+    pendingMediaRecording = null;
+    const isVideo = kind === "video-circle";
+    $("#recordingEyebrow").textContent = isVideo ? "ВИДЕОКРУЖОК" : "ГОЛОСОВОЕ СООБЩЕНИЕ";
+    $("#recordingTitle").textContent = isVideo ? "Запись видеокружка" : "Запись голосового";
+    $("#recordingPreview").classList.toggle("hidden", !isVideo);
+    $("#recordingWave").classList.toggle("hidden", isVideo);
+    $("#recordingPreview").controls = false;
+    $("#recordingPreview").muted = true;
+    $("#recordingPreview").srcObject = isVideo ? stream : null;
+    $("#recordingPlayback").classList.add("hidden");
+    $("#recordingPlayback").removeAttribute("src");
+    $("#recordingStatus").textContent = isVideo ? "00:00 · смотрите в камеру" : "00:00 · говорите после сигнала";
+    $("#stopRecording").classList.remove("hidden");
+    $("#stopRecording").textContent = "Стоп";
+    $("#sendRecording").classList.add("hidden");
+    mediaRecorderDialog.classList.remove("hidden");
+    try {
+      const preferredType = isVideo ? "video/webm;codecs=vp8,opus" : "audio/webm;codecs=opus";
+      const options = isVideo
+        ? { audioBitsPerSecond: 96000, videoBitsPerSecond: 1000000 }
+        : { audioBitsPerSecond: 64000 };
+      if (MediaRecorder.isTypeSupported(preferredType)) options.mimeType = preferredType;
+      mediaRecorder = new MediaRecorder(stream, options);
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size) recordingChunks.push(event.data);
+      };
+      mediaRecorder.onerror = () => {
+        cancelMediaRecording();
+        showToast("Не удалось записать сообщение. Проверьте разрешения браузера и попробуйте ещё раз.", "error");
+      };
+      mediaRecorder.onstop = finishMediaRecording;
+      recordingStartedAt = Date.now();
+      mediaRecorder.start(250);
+      recordingTimer = setInterval(updateRecordingClock, 250);
+      updateRecordingClock();
+    } catch (error) {
+      cancelMediaRecording();
+      console.error("Не удалось записать сообщение.", error);
+      showToast(`Не удалось начать запись: ${friendlyAuthError(error)}`, "error");
+    }
+  }).catch((error) => {
+      console.error("Не удалось получить устройства для записи.", error);
+      showToast(["NotAllowedError", "NotFoundError", "NotReadableError", "SecurityError", "OverconstrainedError"].includes(error.name)
+        ? friendlyDeviceError(error, kind === "video-circle" ? "видеокружка" : "голосового сообщения")
+        : `Не удалось включить запись: ${friendlyAuthError(error)}`, "error");
+  }).finally(() => {
+    mediaPermissionPending = false;
+  });
+}
+
+function updateRecordingClock() {
+  const seconds = Math.floor((Date.now() - recordingStartedAt) / 1000);
+  const maximum = recordingKind === "video-circle" ? 60 : 120;
+  $("#recordingStatus").textContent = `${formatDuration(seconds)} · максимум ${formatDuration(maximum)}`;
+  if (seconds >= maximum && mediaRecorder?.state === "recording") stopMediaRecording();
+}
+
+function stopMediaRecording() {
+  if (mediaRecorder?.state === "recording") mediaRecorder.stop();
+  clearInterval(recordingTimer);
+  recordingTimer = null;
+  $("#stopRecording").classList.add("hidden");
+}
+
+function finishMediaRecording() {
+  const isVideo = recordingKind === "video-circle";
+  const duration = Math.max(1, Math.round((Date.now() - recordingStartedAt) / 1000));
+  const blob = new Blob(recordingChunks, { type: mediaRecorder?.mimeType || (isVideo ? "video/webm" : "audio/webm") });
+  const recordingURL = URL.createObjectURL(blob);
+  if (recordingStream) recordingStream.getTracks().forEach((track) => track.stop());
+  recordingStream = null;
+  $("#recordingPreview").srcObject = null;
+  $("#recordingPreview").controls = isVideo;
+  if (isVideo) {
+    $("#recordingPreview").src = recordingURL;
+    $("#recordingPreview").muted = false;
+  } else {
+    $("#recordingPlayback").src = recordingURL;
+    $("#recordingPlayback").classList.remove("hidden");
+  }
+  if (!blob.size) {
+    URL.revokeObjectURL(recordingURL);
+    showToast("Запись не получилась. Попробуйте ещё раз.", "error");
+    cancelMediaRecording();
+    return;
+  }
+  pendingMediaRecording = { blob, duration, mediaType: recordingKind, url: recordingURL };
+  mediaRecorder = null;
+  recordingChunks = [];
+  $("#recordingStatus").textContent = `${formatDuration(duration)} · прослушайте или посмотрите запись`;
+  $("#sendRecording").classList.remove("hidden");
+}
+
+function cancelMediaRecording() {
+  clearInterval(recordingTimer);
+  recordingTimer = null;
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    mediaRecorder.onstop = null;
+    mediaRecorder.stop();
+  }
+  mediaRecorder = null;
+  recordingStream?.getTracks().forEach((track) => track.stop());
+  recordingStream = null;
+  recordingChunks = [];
+  if (pendingMediaRecording?.url) URL.revokeObjectURL(pendingMediaRecording.url);
+  pendingMediaRecording = null;
+  recordingChatId = null;
+  $("#recordingPreview").srcObject = null;
+  $("#recordingPreview").removeAttribute("src");
+  $("#recordingPlayback").pause();
+  $("#recordingPlayback").removeAttribute("src");
+  mediaRecorderDialog.classList.add("hidden");
+}
+
+function sendMediaRecording() {
+  if (!pendingMediaRecording) return;
+  const recording = pendingMediaRecording;
+  if (recordingChatId !== activeChat) {
+    showToast("Вы перешли в другой чат. Запишите сообщение заново.", "error");
+    cancelMediaRecording();
+    return;
+  }
+  if (recording.blob.size >= 25 * 1024 * 1024) {
+    showToast("Запись слишком большая. Попробуйте записать покороче.", "error");
+    return;
+  }
+  pendingMediaRecording = null;
+  mediaRecorderDialog.classList.add("hidden");
+  uploadChatMedia(recording.blob, { mediaType: recording.mediaType, duration: recording.duration });
+  URL.revokeObjectURL(recording.url);
+  recordingChatId = null;
+}
+
+function showImage(url) {
+  $("#viewerImage").src = url;
+  imageViewer.classList.remove("hidden");
+}
+
+function hideImage() {
+  imageViewer.classList.add("hidden");
+  $("#viewerImage").src = "";
+}
+
+function listenForCalls() {
+  callListUnsubscribe?.();
+  const callsQuery = query(collection(db, "calls"), where("participants", "array-contains", currentUser.uid));
+  callListUnsubscribe = onSnapshot(callsQuery, async (snapshot) => {
+    callHistoryData = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+    renderMobileCalls();
+    const ringing = snapshot.docs.find((item) => item.data().calleeId === currentUser.uid && item.data().status === "ringing");
+    if (ringing && !callState) {
+      const data = ringing.data();
+      const caller = await getDirectoryUser(data.callerId);
+      if (callState) return;
+      callState = { id: ringing.id, data, person: caller, incoming: true };
+        $("#incomingTitle").textContent = caller.name || "Пользователь Azerta";
+      $("#incomingAvatar").innerHTML = avatarMarkup(caller);
+      $("#incomingKind").textContent = data.kind === "video" ? "ВИДЕО" : "АУДИО";
+      incomingCall.classList.remove("hidden");
+      startCallSound();
+    }
+  }, (error) => {
+    console.error("Не удалось подписаться на входящие звонки.", error);
+    showToast(`Не удаётся получать звонки: ${friendlyAuthError(error)}`, "error");
+  });
+}
+
+function startCallSound() {
+  stopCallSound();
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = new AudioContextClass();
+    const playTone = () => {
+      if (context.state === "closed") return;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 660;
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.035, context.currentTime + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.45);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.46);
+    };
+    playTone();
+    callSoundTimer = setInterval(playTone, 1700);
+    callState.ringAudioContext = context;
+  } catch (error) {
+    console.warn("Звук входящего звонка недоступен.", error);
+  }
+}
+
+function stopCallSound() {
+  clearInterval(callSoundTimer);
+  callSoundTimer = null;
+  if (callState?.ringAudioContext && callState.ringAudioContext.state !== "closed") {
+    callState.ringAudioContext.close().catch((error) => console.warn("Не удалось выключить звук звонка.", error));
+    callState.ringAudioContext = null;
+  }
+}
+
+function installPeerConnection(call) {
+  const pc = new RTCPeerConnection(callConfiguration);
+  call.peer = pc;
+  call.localStream.getTracks().forEach((track) => pc.addTrack(track, call.localStream));
+  pc.ontrack = (event) => {
+    const stream = event.streams[0];
+    if (!stream) return;
+    call.remoteStream = stream;
+    if (call.kind === "video") {
+      $("#remoteVideo").muted = true;
+      $("#remoteVideo").srcObject = stream;
+      $("#remoteAudio").srcObject = stream;
+      $("#remoteVideo").classList.remove("hidden");
+      $("#remoteAudioAvatar").classList.add("hidden");
+    } else {
+      $("#remoteAudio").srcObject = stream;
+    }
+    $("#remoteAudio").play().catch(() => {
+      if (!call.audioPlaybackWarningShown) {
+        call.audioPlaybackWarningShown = true;
+        showToast("Нажмите на экран звонка, чтобы включить звук собеседника.", "error");
+      }
+    });
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === "connected") {
+      $("#callState").textContent = "НА СВЯЗИ";
+      startCallDuration();
+    } else if (pc.connectionState === "failed") {
+      $("#callState").textContent = "НЕТ СВЯЗИ";
+      showToast("Не удалось подключиться к звонку. Попробуйте ещё раз или проверьте сеть.", "error");
+    }
+  };
+  pc.onicecandidate = (event) => {
+    if (!event.candidate || !call.id) return;
+    const candidateType = call.incoming ? "answerCandidates" : "offerCandidates";
+    addDoc(collection(db, "calls", call.id, candidateType), event.candidate.toJSON())
+      .catch((error) => {
+        console.error("Не удалось сохранить ICE-кандидат.", error);
+        if (!call.candidateErrorShown) {
+          call.candidateErrorShown = true;
+          showToast(`Не удалось передать данные звонка: ${friendlyAuthError(error)}`, "error");
+        }
+      });
+  };
+  return pc;
+}
+
+async function beginCall(kind) {
+  if (!activeChat || !activeChatData || activeChannel || callState) return;
+  const otherUid = activeChatData.participants.find((uid) => uid !== currentUser.uid);
+  try {
+    const person = await getDirectoryUser(otherUid);
+    const localStream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: kind === "video" ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false
+    });
+    const callRef = doc(collection(db, "calls"));
+    const participants = [currentUser.uid, otherUid];
+    callState = { id: callRef.id, person, kind, localStream, incoming: false, peer: null, remoteStream: null };
+    showActiveCall(person, kind, localStream);
+    await setDoc(callRef, {
+      callerId: currentUser.uid,
+      calleeId: otherUid,
+      participants,
+      kind,
+      status: "preparing",
+      offer: null,
+      answer: null,
+      createdAt: serverTimestamp()
+    });
+    const peer = installPeerConnection(callState);
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    await updateDoc(callRef, {
+      status: "ringing",
+      offer: { type: peer.localDescription.type, sdp: peer.localDescription.sdp },
+    });
+    callDocUnsubscribe = onSnapshot(callRef, async (snapshot) => {
+      if (!snapshot.exists() || !callState || callState.id !== callRef.id) return;
+      const data = snapshot.data();
+      if (data.status === "ended" || data.status === "declined") {
+        showToast(data.status === "declined" ? "Собеседник отклонил звонок." : "Звонок завершён.");
+        finishCall(false);
+        return;
+      }
+      if (data.answer && !callState.remoteDescriptionSet) {
+        try {
+          await peer.setRemoteDescription(data.answer);
+          callState.remoteDescriptionSet = true;
+          await flushQueuedCandidates();
+          $("#callState").textContent = "ВЫЗОВ";
+          listenForCandidates("answerCandidates");
+        } catch (error) {
+          showToast(`Не удалось установить соединение: ${friendlyAuthError(error)}`, "error");
+          finishCall(true);
+        }
+      }
+      if (data.status === "active") $("#callState").textContent = "СОЕДИНЕНИЕ";
+    }, (error) => {
+      showToast(`Ошибка сигнала звонка: ${friendlyAuthError(error)}`, "error");
+      finishCall(false);
+    });
+  } catch (error) {
+    if (callState) finishCall(false);
+    console.error("Ошибка начала звонка.", error);
+    showToast(["NotAllowedError", "NotFoundError", "NotReadableError", "SecurityError", "OverconstrainedError"].includes(error.name)
+      ? friendlyDeviceError(error, kind === "video" ? "видеозвонка" : "звонка")
+      : `Не удалось начать звонок: ${friendlyAuthError(error)}`, "error");
+  }
+}
+
+function listenForCandidates(collectionName) {
+  candidateUnsubscribe?.();
+  if (!callState?.id) return;
+  candidateUnsubscribe = onSnapshot(collection(db, "calls", callState.id, collectionName), (snapshot) => {
+    snapshot.docChanges().forEach((change) => {
+      if (change.type !== "added") return;
+      const candidate = new RTCIceCandidate(change.doc.data());
+      const peer = callState?.peer;
+      if (!peer || !callState) return;
+      if (peer.remoteDescription) {
+        peer.addIceCandidate(candidate).catch((error) => {
+          console.error("Не удалось добавить ICE-кандидат собеседника.", error);
+          if (!callState?.iceErrorShown) {
+            callState.iceErrorShown = true;
+            showToast(`Не удалось подключить собеседника: ${friendlyAuthError(error)}`, "error");
+          }
+        });
+      } else {
+        callState.queuedCandidates = [...(callState.queuedCandidates || []), candidate];
+      }
+    });
+  }, (error) => {
+    console.error("Не удалось получить ICE-кандидаты.", error);
+    showToast(`Не удалось получить данные звонка: ${friendlyAuthError(error)}`, "error");
+  });
+}
+
+async function flushQueuedCandidates() {
+  if (!callState?.peer?.remoteDescription) return;
+  const candidates = callState.queuedCandidates || [];
+  callState.queuedCandidates = [];
+  for (const candidate of candidates) {
+    await callState.peer.addIceCandidate(candidate);
+  }
+}
+
+async function acceptCall() {
+  if (!callState?.incoming) return;
+  const call = callState;
+  stopCallSound();
+  incomingCall.classList.add("hidden");
+  try {
+    const localStream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: call.data.kind === "video" ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false
+    });
+    call.localStream = localStream;
+    call.kind = call.data.kind;
+    showActiveCall(call.person, call.kind, localStream);
+    const peer = installPeerConnection(call);
+    await peer.setRemoteDescription(call.data.offer);
+    call.remoteDescriptionSet = true;
+    listenForCandidates("offerCandidates");
+    const answer = await peer.createAnswer();
+    await peer.setLocalDescription(answer);
+    const callRef = doc(db, "calls", call.id);
+    await updateDoc(callRef, {
+      answer: { type: peer.localDescription.type, sdp: peer.localDescription.sdp },
+      status: "active"
+    });
+    await flushQueuedCandidates();
+    callDocUnsubscribe = onSnapshot(callRef, (snapshot) => {
+      if (!snapshot.exists() || !callState || callState.id !== call.id) return;
+      if (["ended", "declined"].includes(snapshot.data().status)) finishCall(false);
+    }, (error) => {
+      showToast(`Ошибка сигнала звонка: ${friendlyAuthError(error)}`, "error");
+      finishCall(false);
+    });
+    listenForCandidates("offerCandidates");
+  } catch (error) {
+    console.error("Ошибка принятия звонка.", error);
+    showToast(["NotAllowedError", "NotFoundError", "NotReadableError", "SecurityError", "OverconstrainedError"].includes(error.name)
+      ? friendlyDeviceError(error, call.data.kind === "video" ? "видеозвонка" : "звонка")
+      : `Не удалось принять звонок: ${friendlyAuthError(error)}`, "error");
+    await updateDoc(doc(db, "calls", call.id), { status: "declined" }).catch((updateError) => console.warn("Не удалось отклонить звонок.", updateError));
+    finishCall(false);
+  }
+}
+
+async function declineCall() {
+  if (!callState?.id) return;
+  const id = callState.id;
+  stopCallSound();
+  await updateDoc(doc(db, "calls", id), { status: "declined" }).catch((error) => showToast(`Не удалось отклонить звонок: ${friendlyAuthError(error)}`, "error"));
+  finishCall(false);
+}
+
+function showActiveCall(person, kind, localStream) {
+  incomingCall.classList.add("hidden");
+  activeCall.classList.remove("hidden");
+  $("#callName").textContent = person.name || "Пользователь Azerta";
+  $("#callAvatar").innerHTML = avatarMarkup(person);
+  $("#callState").textContent = callState?.incoming ? "СОЕДИНЕНИЕ" : "ВЫЗОВ";
+  $("#remoteVideo").classList.add("hidden");
+  $("#remoteVideo").srcObject = null;
+  $("#remoteAudio").srcObject = null;
+  $("#remoteVideo").muted = false;
+  $("#remoteAudioAvatar").classList.remove("hidden");
+  $("#localVideo").srcObject = localStream;
+  $("#localVideo").classList.toggle("hidden", kind !== "video");
+  $("#cameraCall").classList.toggle("hidden", kind !== "video");
+  $("#muteCall").classList.remove("is-muted");
+  $("#cameraCall").classList.remove("is-muted");
+}
+
+function startCallDuration() {
+  if (callDurationTimer) return;
+  callStartedAt = Date.now();
+  callDurationTimer = setInterval(() => {
+    const seconds = Math.floor((Date.now() - callStartedAt) / 1000);
+    $("#callDuration").textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  }, 1000);
+}
+
+async function endCall() {
+  const id = callState?.id;
+  if (id) await updateDoc(doc(db, "calls", id), { status: "ended" }).catch((error) => console.warn("Не удалось обновить статус звонка.", error));
+  finishCall(false);
+}
+
+function finishCall() {
+  stopCallSound();
+  callDocUnsubscribe?.();
+  candidateUnsubscribe?.();
+  callDocUnsubscribe = null;
+  candidateUnsubscribe = null;
+  clearInterval(callDurationTimer);
+  callDurationTimer = null;
+  if (callState?.peer) {
+    callState.peer.ontrack = null;
+    callState.peer.onicecandidate = null;
+    callState.peer.close();
+  }
+  callState?.localStream?.getTracks().forEach((track) => track.stop());
+  $("#localVideo").srcObject = null;
+  $("#remoteVideo").srcObject = null;
+  $("#remoteAudio").srcObject = null;
+  incomingCall.classList.add("hidden");
+  activeCall.classList.add("hidden");
+  callState = null;
+}
+
+function toggleMute() {
+  const track = callState?.localStream?.getAudioTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  $("#muteCall").classList.toggle("is-muted", !track.enabled);
+  $("#muteCall").setAttribute("aria-label", track.enabled ? "Выключить микрофон" : "Включить микрофон");
+}
+
+function toggleCamera() {
+  const track = callState?.localStream?.getVideoTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  $("#cameraCall").classList.toggle("is-muted", !track.enabled);
+  $("#cameraCall").setAttribute("aria-label", track.enabled ? "Выключить камеру" : "Включить камеру");
+}
+
+async function updatePresence(isOnline) {
+  if (!currentUser) return;
+  const patch = { isOnline, lastActive: serverTimestamp() };
+  await Promise.all([
+    updateDoc(doc(db, "users", currentUser.uid), patch),
+    setDoc(doc(db, "userDirectory", currentUser.uid), patch, { merge: true })
+  ]);
+}
+
+function logout() {
+  updatePresence(false).catch((error) => console.warn("Не удалось обновить статус при выходе.", error))
+    .finally(() => signOut(auth).catch((error) => showToast(`Не удалось выйти: ${friendlyAuthError(error)}`, "error")));
+}
+
+function setupEvents() {
+  document.querySelectorAll(".auth-tab").forEach((tab) => tab.addEventListener("click", () => setAuthMode(tab.dataset.authMode)));
+  authForm.addEventListener("submit", submitAuth);
+  $("#googleSignIn").addEventListener("click", signInGoogle);
+  $("#logoutButton").addEventListener("click", logout);
+  $("#profileButton").addEventListener("click", () => $("#profileMenu").classList.toggle("hidden"));
+  document.querySelectorAll(".mobile-nav-item").forEach((button) => {
+    button.addEventListener("click", () => setMobileTab(button.dataset.mobileTab));
+  });
+  $("#mobileAddContactButton").addEventListener("click", openContactDialog);
+  $("#emptyAddContactButton").addEventListener("click", openContactDialog);
+  $("#mobileAppearanceButton").addEventListener("click", openAppearanceDialog);
+  $("#mobileLogoutButton").addEventListener("click", logout);
+  $("#openAppearanceButton").addEventListener("click", openAppearanceDialog);
+  $("#closeAppearance").addEventListener("click", closeAppearanceDialog);
+  $("#avatarImageInput").addEventListener("change", (event) => {
+    uploadAppearanceImage(event.target.files?.[0], "avatar");
+    event.target.value = "";
+  });
+  $("#videoBannerInput").addEventListener("change", (event) => {
+    uploadVideoBanner(event.target.files?.[0]);
+    event.target.value = "";
+  });
+  $("#removeVideoBannerButton").addEventListener("click", removeVideoBanner);
+  $("#wallpaperImageInput").addEventListener("change", (event) => {
+    uploadAppearanceImage(event.target.files?.[0], "wallpaper");
+    event.target.value = "";
+  });
+  $("#accentColorPicker").addEventListener("input", (event) => applyAccent(event.target.value));
+  $("#accentColorPicker").addEventListener("change", (event) => saveAccent(event.target.value));
+  document.querySelectorAll(".accent-swatch").forEach((swatch) => {
+    swatch.addEventListener("click", () => saveAccent(swatch.dataset.accent));
+  });
+  $("#removeAvatarButton").addEventListener("click", removeAvatar);
+  $("#removeWallpaperButton").addEventListener("click", removeWallpaper);
+  appearanceDialog.addEventListener("click", (event) => {
+    if (event.target === appearanceDialog) closeAppearanceDialog();
+  });
+  $("#addContactButton").addEventListener("click", openContactDialog);
+  $("#closeAddContact").addEventListener("click", closeContactDialog);
+  addContactDialog.addEventListener("click", (event) => {
+    if (event.target === addContactDialog) closeContactDialog();
+  });
+  $("#lookupContactButton").addEventListener("click", lookupContact);
+  $("#addContactForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!contactLookupUser) return lookupContact();
+    const alias = $("#contactDisplayName").value.trim();
+    if (!alias) {
+      contactError.textContent = "Введите имя для списка чатов.";
+      contactError.classList.remove("hidden");
+      return;
+    }
+    await startChat(contactLookupUser.uid, alias);
+  });
+  contactNicknameInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      lookupContact();
+    }
+  });
+  contactNicknameInput.addEventListener("input", () => {
+    clearTimeout(contactLookupTimer);
+    contactLookupRequest += 1;
+    $("#lookupContactButton").disabled = false;
+    $("#lookupContactButton").textContent = "Проверить ник";
+    $("#contactDisplayName").required = false;
+    contactError.classList.add("hidden");
+    contactLookupUser = null;
+    contactPreview.classList.add("hidden");
+    contactDisplayNameField.classList.add("hidden");
+    $("#createContactChat").classList.add("hidden");
+    if (normalizeNickname(contactNicknameInput.value).length >= 3) {
+      contactLookupTimer = setTimeout(lookupContact, 650);
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".profile-button") && !event.target.closest(".profile-menu")) $("#profileMenu").classList.add("hidden");
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      hideImage();
+      $("#profileMenu").classList.add("hidden");
+      $("#chatActionsMenu").classList.add("hidden");
+      if (!mediaRecorderDialog.classList.contains("hidden")) cancelMediaRecording();
+      if (!addContactDialog.classList.contains("hidden")) closeContactDialog();
+      if (!appearanceDialog.classList.contains("hidden")) closeAppearanceDialog();
+    }
+  });
+  $("#messageForm").addEventListener("submit", sendMessage);
+  messageInput.addEventListener("input", () => {
+    resizeMessageInput();
+    if (messageInput.value.trim()) updateTyping();
+    else clearTyping();
+  });
+  messageInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      $("#messageForm").requestSubmit();
+    }
+  });
+  messageInput.addEventListener("blur", clearTyping);
+  imageInput.addEventListener("change", () => uploadImage(imageInput.files?.[0]));
+  $("#voiceRecordButton").addEventListener("click", () => startMediaRecording("audio"));
+  $("#videoCircleButton").addEventListener("click", () => startMediaRecording("video-circle"));
+  $("#stopRecording").addEventListener("click", stopMediaRecording);
+  $("#cancelRecording").addEventListener("click", cancelMediaRecording);
+  $("#sendRecording").addEventListener("click", sendMediaRecording);
+  $("#audioCallButton").addEventListener("click", () => beginCall("audio"));
+  $("#videoCallButton").addEventListener("click", () => beginCall("video"));
+  $("#acceptCall").addEventListener("click", acceptCall);
+  $("#declineCall").addEventListener("click", declineCall);
+  $("#hangupCall").addEventListener("click", endCall);
+  activeCall.addEventListener("click", () => {
+    if (callState?.remoteStream) {
+      $("#remoteAudio").play().catch((error) => console.warn("Не удалось включить звук собеседника.", error));
+    }
+  });
+  $("#muteCall").addEventListener("click", toggleMute);
+  $("#cameraCall").addEventListener("click", toggleCamera);
+  $("#mobileBack").addEventListener("click", () => {
+    appView.classList.remove("chat-open");
+    $("#chatScreen").classList.add("hidden");
+    $("#welcomeScreen").classList.remove("hidden");
+    stopChatListeners();
+    activeChat = null;
+    setMobileTab("chats");
+    renderChatList();
+  });
+  $("#chatMoreButton").addEventListener("click", () => $("#chatActionsMenu").classList.toggle("hidden"));
+  $("#changeChatWallpaperButton").addEventListener("click", openAppearanceDialog);
+  $("#openChatAppearanceButton").addEventListener("click", openAppearanceDialog);
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("#chatActionsMenu") && !event.target.closest("#chatMoreButton")) {
+      $("#chatActionsMenu").classList.add("hidden");
+    }
+  });
+  $("#closeImageViewer").addEventListener("click", hideImage);
+  imageViewer.addEventListener("click", (event) => {
+    if (event.target === imageViewer) hideImage();
+  });
+  window.addEventListener("beforeunload", () => {
+    if (currentUser) updatePresence(false).catch(() => {});
+  });
+}
+
+setupEvents();
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    try {
+      await ensureSignedInProfile(user);
+    } catch (error) {
+      showToast(`Не удалось загрузить аккаунт: ${friendlyAuthError(error)}`, "error");
+      await signOut(auth);
+    }
+  } else {
+    stopAppListeners();
+    finishCall(false);
+    currentUser = null;
+    currentProfile = null;
+    activeChat = null;
+    activeChatData = null;
+    chatListData = [];
+    callHistoryData = [];
+    appView.classList.add("hidden");
+    appView.classList.remove("chat-open");
+    authView.classList.remove("hidden");
+    $("#chatScreen").classList.add("hidden");
+    $("#welcomeScreen").classList.remove("hidden");
+    chatListElement.innerHTML = "";
+    $("#chatCount").textContent = "0";
+    $("#emptyChats").classList.remove("hidden");
+    setAuthMode("signin");
+  }
+});
