@@ -58,6 +58,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
 .gbtn{width:100%;padding:12px;border-radius:10px;background:#fff;color:#3c4043;font-weight:500;font-size:15px;
   display:flex;align-items:center;justify-content:center;gap:10px}
 .gbtn:active{transform:scale(.98)}
+.appleBtn{background:#000;color:#fff}
 .orline{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12px;margin:4px 0 12px}
 .orline::before,.orline::after{content:'';flex:1;height:1px;background:var(--panel2)}
 .hint{color:var(--mut);font-size:13px;margin-top:14px}
@@ -286,7 +287,6 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
 .badgePl{font-size:9px;background:var(--danger);color:#fff;border-radius:4px;
   padding:1px 5px;margin-left:4px;vertical-align:middle;font-weight:700;letter-spacing:.5px}
 .who .badgeIc{font-size:12px}
-/* ===== Новое: спойлеры, галерея, статистика ===== */
 .spoil{background:var(--txt);color:transparent;border-radius:4px;cursor:pointer;
   padding:0 3px;transition:.2s;user-select:none}
 .spoil.open{background:rgba(0,0,0,.15);color:inherit;user-select:text}
@@ -353,6 +353,9 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
         <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" alt="">
         Войти через Google
       </button>
+      <button class="gbtn appleBtn" id="aBtnApple" style="margin-top:10px">
+        <span style="font-size:18px"></span> Войти через Apple
+      </button>
       <div class="hint">Нет аккаунта? <a id="aToReg">Создать</a></div>
     </div>
     <div id="fReg" class="hidden">
@@ -364,6 +367,9 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
       <button class="gbtn" id="rBtnG">
         <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" alt="">
         Регистрация через Google
+      </button>
+      <button class="gbtn appleBtn" id="rBtnApple" style="margin-top:10px">
+        <span style="font-size:18px"></span> Регистрация через Apple
       </button>
       <div class="hint">Уже есть? <a id="aToLog">Войти</a></div>
     </div>
@@ -672,6 +678,25 @@ async function doGoogleAuth(){
 }
 $('aBtnG').onclick=doGoogleAuth;
 $('rBtnG').onclick=doGoogleAuth;
+
+/* === Вход через Apple === */
+async function doAppleAuth(){
+  const provider=new firebase.auth.OAuthProvider('apple.com');
+  provider.addScope('email');
+  provider.addScope('name');
+  try{
+    await auth.signInWithPopup(provider);
+  }catch(e){
+    if(e.code==='auth/popup-closed-by-user')return;
+    if(e.code==='auth/popup-blocked')return err('Разрешите всплывающие окна');
+    if(e.code==='auth/operation-not-allowed')return err('Вход через Apple не включён в консоли Firebase');
+    if(e.code==='auth/unauthorized-domain')return err('Домен не добавлен в Authorized domains');
+    if(e.code==='auth/invalid-credential')return err('Apple-провайдер не настроен в Firebase');
+    err('Ошибка: '+(e.message||e.code));
+  }
+}
+$('aBtnApple').onclick=doAppleAuth;
+$('rBtnApple').onclick=doAppleAuth;
 
 /* ================= СЕССИЯ ================= */
 let unProfile=null;
@@ -1930,7 +1955,7 @@ async function forwardMsg(m){
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null;
 function micStart(){
-  if(!curChatId)return;
+  if(!curChatId)return err('Откройте чат');
   if(!SR)return err('Речь в текст не поддерживается');
   if(rec)return;
   rec=new SR();rec.lang='ru-RU';rec.interimResults=true;rec.continuous=true;
