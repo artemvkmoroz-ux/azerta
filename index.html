@@ -93,12 +93,10 @@
         <div class="sidebar-welcome">
           <span class="eyebrow">ВАШЕ ПРОСТРАНСТВО</span>
           <div class="sidebar-title-row"><h1>Чаты<span class="title-spark">✳</span></h1>
-            <button id="addContactButton" class="add-contact-button" type="button" aria-label="Добавить контакт" title="Добавить контакт">+</button>
+            <button id="addContactButton" class="add-contact-button" type="button" aria-label="Открыть меню создания и поиска" title="Создать или найти">+</button>
           </div>
         </div>
-        <div class="sidebar-quick-actions">
-          <button id="createGroupButton" type="button">＋ Группа</button>
-          <button id="createChannelButton" type="button">＋ Канал</button>
+        <div class="sidebar-quick-actions sidebar-story-action">
           <button id="createStoryButton" type="button">＋ История</button>
         </div>
         <div id="storiesStrip" class="stories-strip" aria-label="Истории"></div>
@@ -107,7 +105,7 @@
         <div id="emptyChats" class="empty-chats">
           <div class="empty-icon">✳</div>
           <strong>Здесь появятся ваши чаты</strong>
-          <span>Нажмите «+», чтобы найти человека по нику.</span>
+          <span>Нажмите «+», чтобы добавить контакт, создать группу или найти канал.</span>
         </div>
         <footer class="sidebar-footer">
           <span class="online-dot"></span><span>Вы на связи</span><span class="footer-version">AZERTA · 01</span>
@@ -128,7 +126,7 @@
       <section id="mobileContactsPanel" class="mobile-tab-panel" aria-label="Контакты">
         <div class="mobile-panel-heading mobile-panel-heading-row">
           <div><span class="eyebrow">ВАШИ ЛЮДИ</span><h1>Контакты</h1></div>
-          <button id="mobileAddContactButton" class="add-contact-button" type="button" aria-label="Добавить контакт">+</button>
+          <button id="mobileAddContactButton" class="add-contact-button" type="button" aria-label="Открыть меню создания и поиска">+</button>
         </div>
         <div id="mobileContactsList" class="mobile-action-list"></div>
         <div id="emptyContacts" class="mobile-panel-empty hidden">
@@ -231,6 +229,30 @@
       </button>
     </nav>
   </main>
+
+  <div id="plusMenuDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="plusMenuTitle">
+    <section class="modal-card plus-menu-card">
+      <button class="modal-close" type="button" data-close-dialog="plusMenuDialog" aria-label="Закрыть">×</button>
+      <span class="eyebrow">НОВЫЕ ВОЗМОЖНОСТИ</span>
+      <h2 id="plusMenuTitle">Что хотите сделать?</h2>
+      <div class="plus-menu-options">
+        <button type="button" data-plus-action="create-channel"><span>▤</span><strong>Создать канал</strong><small>Публикуйте новости и записи</small><i>›</i></button>
+        <button type="button" data-plus-action="create-group"><span>♧</span><strong>Создать группу</strong><small>Общайтесь вместе с друзьями</small><i>›</i></button>
+        <button type="button" data-plus-action="add-contact"><span>＋</span><strong>Добавить в контакты</strong><small>Найдите человека по нику</small><i>›</i></button>
+        <button type="button" data-plus-action="browse-channels"><span>⌕</span><strong>Войти в канал</strong><small>Посмотрите все каналы Azerta</small><i>›</i></button>
+      </div>
+    </section>
+  </div>
+
+  <div id="channelDirectoryDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="channelDirectoryTitle">
+    <section class="modal-card channel-directory-card">
+      <button class="modal-close" type="button" data-close-dialog="channelDirectoryDialog" aria-label="Закрыть">×</button>
+      <span class="eyebrow">ПУБЛИКАЦИИ AZERTA</span>
+      <h2 id="channelDirectoryTitle">Войти в канал</h2>
+      <p>Откройте любой канал, созданный в Azerta.</p>
+      <div id="channelDirectoryList" class="channel-directory-list" aria-live="polite"></div>
+    </section>
+  </div>
 
   <div id="addContactDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="addContactTitle">
     <form id="addContactForm" class="modal-card">
