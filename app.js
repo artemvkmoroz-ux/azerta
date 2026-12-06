@@ -688,6 +688,41 @@ function escapeHTML(value = "") {
   })[char]);
 }
 
+function linkifyMessageText(value = "") {
+  const text = String(value);
+  const links = /(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+  let html = "";
+  let cursor = 0;
+  for (const match of text.matchAll(links)) {
+    const raw = match[0];
+    let url = raw;
+    let trailing = "";
+    while (/[.,!?;:]$/.test(url)) {
+      trailing = url.slice(-1) + trailing;
+      url = url.slice(0, -1);
+    }
+    while ((url.endsWith(")") && (url.match(/\)/g) || []).length > (url.match(/\(/g) || []).length)
+      || (url.endsWith("]") && (url.match(/\]/g) || []).length > (url.match(/\[/g) || []).length)) {
+      trailing = url.slice(-1) + trailing;
+      url = url.slice(0, -1);
+    }
+    const href = /^www\./i.test(url) ? `https://${url}` : url;
+    let validURL = false;
+    try {
+      const parsed = new URL(href);
+      validURL = (parsed.protocol === "http:" || parsed.protocol === "https:") && Boolean(parsed.hostname);
+    } catch {
+      validURL = false;
+    }
+    html += escapeHTML(text.slice(cursor, match.index));
+    html += validURL
+      ? `<a href="${escapeHTML(href)}" target="_blank" rel="noopener noreferrer">${escapeHTML(url)}</a>${escapeHTML(trailing)}`
+      : escapeHTML(raw);
+    cursor = match.index + raw.length;
+  }
+  return `${html}${escapeHTML(text.slice(cursor))}`.replace(/\n/g, "<br>");
+}
+
 function timeLabel(timestamp) {
   const date = timestamp?.toDate ? timestamp.toDate() : timestamp instanceof Date ? timestamp : null;
   if (!date) return "";
@@ -1782,7 +1817,7 @@ function renderMessages(messageDocs) {
       ? `<span class="deleted-message">Сообщение удалено</span>`
       : message.messageKind === "sticker"
         ? `<span class="sticker-message" aria-label="Стикер">${escapeHTML(message.text)}</span>`
-      : `${message.text ? `<p>${escapeHTML(message.text).replace(/\n/g, "<br>")}</p>` : ""}${imageMarkup}${audioMarkup}${videoMarkup}${regularVideoMarkup}`;
+      : `${message.text ? `<p>${linkifyMessageText(message.text)}</p>` : ""}${imageMarkup}${audioMarkup}${videoMarkup}${regularVideoMarkup}`;
     const receipt = mine ? `<span class="receipt${(message.readBy || []).length > 1 ? " seen" : ""}" title="${(message.readBy || []).length > 1 ? "Просмотрено" : "Отправлено"}">${(message.readBy || []).length > 1 ? "✓✓" : "✓"}</span>` : "";
     const controls = !message.deleted ? `<span class="message-actions"><button type="button" data-delete-for-me="${escapeHTML(item.id)}" title="Удалить у себя">Удалить</button>${mine ? `<button type="button" data-delete-everyone="${escapeHTML(item.id)}" title="Удалить у всех">У всех</button>` : ""}</span>` : "";
     return `${divider}<article class="message-row${mine ? " mine" : ""}" data-message-id="${escapeHTML(item.id)}">
