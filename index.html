@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10111d">
+  <meta name="theme-color" content="#000000">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -100,6 +100,11 @@
           <button id="createStoryButton" type="button">＋ История</button>
         </div>
         <div id="storiesStrip" class="stories-strip" aria-label="Истории"></div>
+        <label class="conversation-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+          <input id="conversationListSearch" type="search" placeholder="Поиск" aria-label="Поиск по чатам">
+          <button id="clearConversationSearch" class="hidden" type="button" aria-label="Очистить поиск">×</button>
+        </label>
         <div class="chat-list-heading"><span>НЕДАВНИЕ</span><span id="chatCount">0</span></div>
         <div id="chatList" class="chat-list" aria-label="Ваши чаты"></div>
         <div id="emptyChats" class="empty-chats">
@@ -145,7 +150,7 @@
           <span id="mobileSettingsAvatar" class="avatar avatar-large"></span>
           <span><strong id="mobileSettingsName"></strong><small id="mobileSettingsNickname"></small></span>
         </div>
-        <button id="mobileAppearanceButton" class="mobile-setting-action" type="button"><span class="mobile-setting-icon">✦</span><span><strong>Оформление</strong><small>Цвет, фото профиля и фон чата</small></span><span class="mobile-setting-chevron">›</span></button>
+        <button id="mobileAppearanceButton" class="mobile-setting-action" type="button"><span class="mobile-setting-icon">◉</span><span><strong>Кастомизация</strong><small>Цвет, фото профиля и фон чата</small></span><span class="mobile-setting-chevron">⌄</span></button>
         <button id="mobileLogoutButton" class="mobile-setting-action mobile-logout-action" type="button"><span class="mobile-setting-icon">↗</span><span><strong>Выйти из аккаунта</strong><small>Завершить текущий сеанс</small></span><span class="mobile-setting-chevron">›</span></button>
       </section>
     </aside>
@@ -228,6 +233,7 @@
         <span>Настройки</span>
       </button>
     </nav>
+    <button id="floatingPlusButton" class="floating-plus-button" type="button" aria-label="Создать или найти" title="Создать или найти">+</button>
   </main>
 
   <div id="plusMenuDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="plusMenuTitle">
