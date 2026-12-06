@@ -130,9 +130,14 @@ let messageSearchResults = [];
 let messageSearchIndex = -1;
 const mediaObjectUrlCache = new Map();
 const DEFAULT_ACCENT = "#a293ff";
+const APPEARANCE_PREFERENCES_KEY = "azerta-visual-preferences";
+const APPEARANCE_ASSETS_DB = "azerta-local-appearance";
 const FIRESTORE_MEDIA_CHUNK_SIZE = 450 * 1024;
 const FIRESTORE_MEDIA_BATCH_CHUNKS = 8;
 const MAX_INLINE_APPEARANCE_CHARS = 300000;
+let activeCustomFont = null;
+let customFontObjectURL = "";
+let appearancePreferences = { gradient: false, blur: 0, spectrum: false };
 
 function normalizeNickname(value) {
   return value.trim().replace(/^@/, "").toLowerCase();
@@ -282,6 +287,195 @@ function applyAccent(color) {
     swatch.classList.toggle("selected", swatch.dataset.accent.toLowerCase() === validColor.toLowerCase());
   });
   localStorage.setItem("azerta-accent", validColor);
+}
+
+function readAppearancePreferences() {
+  const raw = localStorage.getItem(APPEARANCE_PREFERENCES_KEY);
+  if (!raw) return { gradient: false, blur: 0, spectrum: false };
+  try {
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== "object") return { gradient: false, blur: 0, spectrum: false };
+    return {
+      gradient: saved.gradient === true,
+      blur: Number.isFinite(saved.blur) ? Math.min(20, Math.max(0, saved.blur)) : 0,
+      spectrum: saved.spectrum === true
+    };
+  } catch (error) {
+    if (error instanceof SyntaxError) return { gradient: false, blur: 0, spectrum: false };
+    throw error;
+  }
+}
+
+function applyAppearancePreferences(preferences) {
+  appearancePreferences = {
+    gradient: preferences.gradient === true,
+    blur: Number.isFinite(preferences.blur) ? Math.min(20, Math.max(0, preferences.blur)) : 0,
+    spectrum: preferences.spectrum === true
+  };
+  document.body.classList.toggle("appearance-gradient-enabled", appearancePreferences.gradient);
+  document.body.classList.toggle("azerta-spectrum-active", appearancePreferences.spectrum);
+  document.body.classList.toggle("appearance-blur-enabled", appearancePreferences.blur > 0);
+  document.documentElement.style.setProperty("--appearance-blur", `${appearancePreferences.blur}px`);
+  $("#gradientAppearanceToggle").checked = appearancePreferences.gradient;
+  $("#spectrumAppearanceToggle").checked = appearancePreferences.spectrum;
+  $("#appearanceBlurRange").value = String(appearancePreferences.blur);
+  $("#appearanceBlurValue").textContent = `${appearancePreferences.blur} px`;
+}
+
+function saveAppearancePreferences(patch) {
+  const preferences = { ...appearancePreferences, ...patch };
+  applyAppearancePreferences(preferences);
+  try {
+    localStorage.setItem(APPEARANCE_PREFERENCES_KEY, JSON.stringify(preferences));
+  } catch (error) {
+    showToast(`Не удалось сохранить настройки оформления: ${error.message}`, "error");
+  }
+}
+
+function openAppearanceAssetDatabase() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) {
+      reject(new Error("В этом браузере недоступно локальное хранилище шрифтов."));
+      return;
+    }
+    const request = indexedDB.open(APPEARANCE_ASSETS_DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("assets");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Не удалось открыть хранилище шрифтов."));
+  });
+}
+
+async function saveAppearanceAsset(key, value) {
+  const database = await openAppearanceAssetDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction("assets", "readwrite");
+    transaction.objectStore("assets").put(value, key);
+    transaction.oncomplete = () => {
+      database.close();
+      resolve();
+    };
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error || new Error("Не удалось сохранить файл шрифта."));
+    };
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error || new Error("Сохранение файла шрифта было отменено."));
+    };
+  });
+}
+
+async function readAppearanceAsset(key) {
+  const database = await openAppearanceAssetDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction("assets", "readonly");
+    const request = transaction.objectStore("assets").get(key);
+    request.onsuccess = () => {
+      database.close();
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      database.close();
+      reject(request.error || new Error("Не удалось прочитать сохранённый шрифт."));
+    };
+  });
+}
+
+async function deleteAppearanceAsset(key) {
+  const database = await openAppearanceAssetDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction("assets", "readwrite");
+    transaction.objectStore("assets").delete(key);
+    transaction.oncomplete = () => {
+      database.close();
+      resolve();
+    };
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error || new Error("Не удалось удалить сохранённый шрифт."));
+    };
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error || new Error("Удаление файла шрифта было отменено."));
+    };
+  });
+}
+
+async function loadCustomFontFace(blob) {
+  if (typeof FontFace === "undefined") throw new Error("Этот браузер не поддерживает пользовательские шрифты.");
+  const objectURL = URL.createObjectURL(blob);
+  const font = new FontFace("AzertaCustom", `url("${objectURL}")`);
+  try {
+    await font.load();
+    return { font, objectURL };
+  } catch (error) {
+    URL.revokeObjectURL(objectURL);
+    throw new Error("Не удалось прочитать файл. Выберите корректный файл шрифта WOFF2, WOFF, TTF или OTF.");
+  }
+}
+
+function activateCustomFont(loadedFont, name) {
+  if (activeCustomFont) document.fonts.delete(activeCustomFont);
+  if (customFontObjectURL) URL.revokeObjectURL(customFontObjectURL);
+  activeCustomFont = loadedFont.font;
+  customFontObjectURL = loadedFont.objectURL;
+  document.fonts.add(activeCustomFont);
+  document.documentElement.style.setProperty("--custom-font-family", '"AzertaCustom"');
+  document.documentElement.style.setProperty("--display-font-family", '"AzertaCustom"');
+  $("#customFontStatus").textContent = `Сейчас используется: ${name}`;
+  $("#removeCustomFontButton").classList.remove("hidden");
+}
+
+function resetCustomFont() {
+  if (activeCustomFont) document.fonts.delete(activeCustomFont);
+  if (customFontObjectURL) URL.revokeObjectURL(customFontObjectURL);
+  activeCustomFont = null;
+  customFontObjectURL = "";
+  document.documentElement.style.removeProperty("--custom-font-family");
+  document.documentElement.style.removeProperty("--display-font-family");
+  $("#customFontStatus").textContent = "WOFF2, WOFF, TTF или OTF · до 5 МБ.";
+  $("#removeCustomFontButton").classList.add("hidden");
+}
+
+async function restoreCustomFont() {
+  const saved = await readAppearanceAsset("custom-font");
+  if (!saved) return;
+  const loadedFont = await loadCustomFontFace(saved.blob);
+  activateCustomFont(loadedFont, saved.name);
+}
+
+async function chooseCustomFont(file) {
+  if (!file) return;
+  const extension = file.name.split(".").pop().toLowerCase();
+  if (!["woff2", "woff", "ttf", "otf"].includes(extension)) {
+    showAppearanceError("Выберите файл шрифта WOFF2, WOFF, TTF или OTF.");
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    showAppearanceError("Размер файла шрифта не должен превышать 5 МБ.");
+    return;
+  }
+  clearAppearanceError();
+  let loadedFont;
+  try {
+    loadedFont = await loadCustomFontFace(file);
+    await saveAppearanceAsset("custom-font", { blob: file, name: file.name });
+    activateCustomFont(loadedFont, file.name);
+    showToast("Свой шрифт применён на этом устройстве.");
+  } catch (error) {
+    if (loadedFont) URL.revokeObjectURL(loadedFont.objectURL);
+    showAppearanceError(`Не удалось применить шрифт: ${error.message}`);
+  }
+}
+
+async function removeCustomFont() {
+  try {
+    await deleteAppearanceAsset("custom-font");
+    resetCustomFont();
+    showToast("Стандартный шрифт восстановлен.");
+  } catch (error) {
+    showAppearanceError(`Не удалось сбросить шрифт: ${error.message}`);
+  }
 }
 
 function applyCircleTheme(theme) {
@@ -3024,6 +3218,17 @@ function logout() {
 }
 
 function setupEvents() {
+  try {
+    applyAppearancePreferences(readAppearancePreferences());
+  } catch (error) {
+    console.error("Не удалось загрузить локальные настройки оформления.", error);
+    applyAppearancePreferences({ gradient: false, blur: 0, spectrum: false });
+    showToast("Не удалось загрузить локальные настройки оформления.", "error");
+  }
+  restoreCustomFont().catch((error) => {
+    console.error("Не удалось восстановить пользовательский шрифт.", error);
+    showToast(`Не удалось восстановить пользовательский шрифт: ${error.message}`, "error");
+  });
   document.querySelectorAll(".auth-tab").forEach((tab) => tab.addEventListener("click", () => setAuthMode(tab.dataset.authMode)));
   authForm.addEventListener("submit", submitAuth);
   $("#googleSignIn").addEventListener("click", signInGoogle);
@@ -3087,6 +3292,14 @@ function setupEvents() {
   });
   $("#accentColorPicker").addEventListener("input", (event) => applyAccent(event.target.value));
   $("#accentColorPicker").addEventListener("change", (event) => saveAccent(event.target.value));
+  $("#gradientAppearanceToggle").addEventListener("change", (event) => saveAppearancePreferences({ gradient: event.target.checked }));
+  $("#spectrumAppearanceToggle").addEventListener("change", (event) => saveAppearancePreferences({ spectrum: event.target.checked }));
+  $("#appearanceBlurRange").addEventListener("input", (event) => saveAppearancePreferences({ blur: Number(event.target.value) }));
+  $("#customFontInput").addEventListener("change", (event) => {
+    chooseCustomFont(event.target.files?.[0]);
+    event.target.value = "";
+  });
+  $("#removeCustomFontButton").addEventListener("click", removeCustomFont);
   document.querySelectorAll(".accent-swatch").forEach((swatch) => {
     swatch.addEventListener("click", () => saveAccent(swatch.dataset.accent));
   });
