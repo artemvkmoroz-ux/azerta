@@ -81,6 +81,8 @@ let activeChannel = false;
 let activeChannelId = "";
 let activeChannelData = null;
 let channelListData = [];
+let channelListLoaded = false;
+let channelListError = null;
 let storiesData = [];
 let storiesUnsubscribe = null;
 let storiesExpiryTimer = null;
@@ -1001,12 +1003,20 @@ async function ensureUpdatesChannel() {
 function listenForChannels() {
   channelListUnsubscribe?.();
   channelListUnsubscribe = onSnapshot(collection(db, "channels"), (snapshot) => {
+    channelListLoaded = true;
+    channelListError = null;
     channelListData = snapshot.docs
       .map((item) => ({ id: item.id, ...item.data() }))
       .filter((channel) => channel.id !== UPDATES_CHANNEL_ID)
       .sort((a, b) => timestampMillis(b.updatedAt) - timestampMillis(a.updatedAt));
+    renderChannelDirectory();
     renderChatList();
-  }, (error) => showToast(`Не удалось загрузить каналы: ${friendlyAuthError(error)}`, "error"));
+  }, (error) => {
+    channelListLoaded = true;
+    channelListError = error;
+    renderChannelDirectory(error);
+    showToast(`Не удалось загрузить каналы: ${friendlyAuthError(error)}`, "error");
+  });
 }
 
 function listenForStories() {
@@ -1197,18 +1207,9 @@ async function renderChatList() {
     return { chat, person: { ...person, name: chat.displayNames?.[currentUser.uid] || person.name } };
   }));
   if (version !== renderChatsVersion) return;
-  const channelPreview = updatesChannelData?.lastMessage?.text || "Новости и объявления Azerta";
-  const channelRow = `<button class="chat-row update-channel-row${activeChannel ? " selected" : ""}" type="button" data-updates-channel>
-    <span class="avatar chat-avatar updates-channel-avatar">✦</span>
-    <span class="chat-row-copy"><span class="chat-row-top"><strong>Обновления Azerta</strong><small>КАНАЛ</small></span>
-    <span class="chat-row-bottom"><span>${escapeHTML(channelPreview)}</span></span></span>
-  </button>`;
   const botChat = chatListData.find((chat) => chat.type === "bot");
   const botRow = `<button class="chat-row bot-chat-row${activeChat === botChat?.id ? " selected" : ""}" type="button" data-open-bot><span class="avatar chat-avatar bot-avatar">✦</span><span class="chat-row-copy"><span class="chat-row-top"><strong>Azerta Бот</strong><small>ПОМОЩНИК</small></span><span class="chat-row-bottom"><span>Подсказки и команды</span></span></span></button>`;
-  const channelRows = channelListData.map((channel) => `<button class="chat-row custom-channel-row${activeChannel && activeChannelId === channel.id ? " selected" : ""}" type="button" data-channel-id="${escapeHTML(channel.id)}">
-    <span class="avatar chat-avatar updates-channel-avatar">▤</span><span class="chat-row-copy"><span class="chat-row-top"><strong>${escapeHTML(channel.title || "Канал")}</strong><small>КАНАЛ</small></span><span class="chat-row-bottom"><span>${escapeHTML(channel.lastMessage?.text || "Публикации")}</span></span></span>
-  </button>`).join("");
-  chatListElement.innerHTML = channelRow + channelRows + botRow + rows.map(({ chat, person }) => {
+  chatListElement.innerHTML = botRow + rows.map(({ chat, person }) => {
     const preview = messagePreview(chat.lastMessage);
     const unread = Number(chat.unread?.[currentUser.uid] || 0);
     const selected = activeChat === chat.id ? " selected" : "";
@@ -1222,9 +1223,7 @@ async function renderChatList() {
   chatListElement.querySelectorAll("[data-chat-id]").forEach((row) => {
     row.addEventListener("click", () => openChat(row.dataset.chatId));
   });
-  chatListElement.querySelector("[data-updates-channel]").addEventListener("click", openUpdatesChannel);
   chatListElement.querySelector("[data-open-bot]").addEventListener("click", openBotChat);
-  chatListElement.querySelectorAll("[data-channel-id]").forEach((row) => row.addEventListener("click", () => openChannel(row.dataset.channelId)));
   const unreadTotal = chatListData.reduce((total, chat) => total + Number(chat.unread?.[currentUser.uid] || 0), 0);
   const badge = $("#mobileChatsBadge");
   badge.textContent = unreadTotal > 99 ? "99+" : String(unreadTotal);
@@ -1365,6 +1364,10 @@ function openContactDialog() {
   resetContactDialog();
   addContactDialog.classList.remove("hidden");
   contactNicknameInput.focus();
+}
+
+function openPlusMenu() {
+  $("#plusMenuDialog").classList.remove("hidden");
 }
 
 function closeContactDialog() {
@@ -1581,6 +1584,50 @@ function openUpdatesChannel() {
   openChannel(UPDATES_CHANNEL_ID);
 }
 
+function renderChannelDirectory(error = channelListError) {
+  const list = $("#channelDirectoryList");
+  if (!list) return;
+  if (error) {
+    list.innerHTML = `<div class="channel-directory-state">Не удалось загрузить список каналов. Проверьте подключение и правила Firestore.</div>`;
+    return;
+  }
+  if (!channelListLoaded) {
+    list.innerHTML = `<div class="channel-directory-state"><span class="message-loading"><span></span><span></span><span></span></span>Загружаем каналы Azerta…</div>`;
+    return;
+  }
+  const channels = [
+    { id: UPDATES_CHANNEL_ID, title: updatesChannelData?.title || "Обновления Azerta", lastMessage: updatesChannelData?.lastMessage },
+    ...channelListData
+  ];
+  if (!channels.length) {
+    list.innerHTML = `<div class="channel-directory-state">Каналов пока нет. Создайте первый через меню «+».</div>`;
+    return;
+  }
+  list.innerHTML = channels.map((channel) => {
+    const isOfficial = channel.id === UPDATES_CHANNEL_ID;
+    const preview = channel.lastMessage?.text || (isOfficial ? "Новости и объявления Azerta" : "Пока нет публикаций");
+    return `<button type="button" class="channel-directory-row${isOfficial ? " official" : ""}" data-directory-channel="${escapeHTML(channel.id)}">
+      <span class="channel-directory-icon">${isOfficial ? "✦" : "▤"}</span>
+      <span class="channel-directory-copy"><strong>${escapeHTML(channel.title || "Канал")}</strong><small>${escapeHTML(preview)}</small></span>
+      <span class="channel-directory-enter">Войти <i>›</i></span>
+    </button>`;
+  }).join("");
+  list.querySelectorAll("[data-directory-channel]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const channelId = button.dataset.directoryChannel;
+      $("#channelDirectoryDialog").classList.add("hidden");
+      if (channelId === UPDATES_CHANNEL_ID) openUpdatesChannel();
+      else openChannel(channelId);
+    });
+  });
+}
+
+function openChannelDirectory() {
+  $("#plusMenuDialog").classList.add("hidden");
+  renderChannelDirectory();
+  $("#channelDirectoryDialog").classList.remove("hidden");
+}
+
 function openChannel(channelId) {
   saveCurrentDraft();
   stopChatListeners();
@@ -1714,10 +1761,12 @@ async function createChannel(event) {
       lastMessage: null
     });
     channelListData.unshift({ id: channelRef.id, title, createdBy: currentUser.uid });
+    channelListLoaded = true;
     $("#channelForm").reset();
     $("#channelDialog").classList.add("hidden");
     showToast("Канал создан. Публиковать в нём можете только вы.");
-    openChannel(channelRef.id);
+    openChannelDirectory();
+    renderChannelDirectory();
   } catch (error) {
     errorElement.textContent = friendlyAuthError(error);
     errorElement.classList.remove("hidden");
@@ -2957,10 +3006,18 @@ function setupEvents() {
   document.querySelectorAll(".mobile-nav-item").forEach((button) => {
     button.addEventListener("click", () => setMobileTab(button.dataset.mobileTab));
   });
-  $("#mobileAddContactButton").addEventListener("click", openContactDialog);
   $("#emptyAddContactButton").addEventListener("click", openContactDialog);
-  $("#createGroupButton").addEventListener("click", () => $("#groupDialog").classList.remove("hidden"));
-  $("#createChannelButton").addEventListener("click", () => $("#channelDialog").classList.remove("hidden"));
+  $("#addContactButton").addEventListener("click", openPlusMenu);
+  $("#mobileAddContactButton").addEventListener("click", openPlusMenu);
+  document.querySelectorAll("[data-plus-action]").forEach((button) => {
+    button.addEventListener("click", () => {
+      $("#plusMenuDialog").classList.add("hidden");
+      if (button.dataset.plusAction === "create-channel") $("#channelDialog").classList.remove("hidden");
+      if (button.dataset.plusAction === "create-group") $("#groupDialog").classList.remove("hidden");
+      if (button.dataset.plusAction === "add-contact") openContactDialog();
+      if (button.dataset.plusAction === "browse-channels") openChannelDirectory();
+    });
+  });
   $("#createStoryButton").addEventListener("click", openStoryDialog);
   $("#groupForm").addEventListener("submit", createGroup);
   $("#channelForm").addEventListener("submit", createChannel);
@@ -2968,7 +3025,7 @@ function setupEvents() {
   document.querySelectorAll("[data-close-dialog]").forEach((button) => {
     button.addEventListener("click", () => $(`#${button.dataset.closeDialog}`).classList.add("hidden"));
   });
-  ["groupDialog", "channelDialog", "storyDialog"].forEach((id) => {
+  ["groupDialog", "channelDialog", "storyDialog", "plusMenuDialog", "channelDirectoryDialog"].forEach((id) => {
     $(`#${id}`).addEventListener("click", (event) => {
       if (event.target.id === id) event.currentTarget.classList.add("hidden");
     });
@@ -3064,7 +3121,7 @@ function setupEvents() {
       if (!appearanceDialog.classList.contains("hidden")) closeAppearanceDialog();
       $("#stickerPicker").classList.add("hidden");
       $("#storyViewer").classList.add("hidden");
-      ["groupDialog", "channelDialog", "storyDialog"].forEach((id) => $(`#${id}`).classList.add("hidden"));
+      ["groupDialog", "channelDialog", "storyDialog", "plusMenuDialog", "channelDirectoryDialog"].forEach((id) => $(`#${id}`).classList.add("hidden"));
     }
   });
   $("#messageForm").addEventListener("submit", sendMessage);
