@@ -801,3 +801,105 @@ body { background: #000; }
   .mobile-nav-item { gap: 5px; padding-right: 5px; padding-left: 5px; }
   .mobile-nav-item.active > span { max-width: 79px; }
 }
+
+@media (min-width: 651px) {
+  .app-view { grid-template-columns: 360px minmax(0, 1fr); }
+  .sidebar { z-index: 3; }
+  .sidebar-header { height: 88px; padding-right: 21px; padding-left: 22px; }
+  .compact-brand > span:last-child { font-size: 31px; letter-spacing: .15em; }
+  .profile-button .avatar-small { width: 39px; height: 39px; }
+  .sidebar-welcome { padding: 17px 25px 14px; }
+  .sidebar-welcome h1 { font-size: 25px; }
+  .stories-strip { min-height: 103px; gap: 15px; padding-right: 23px; padding-left: 23px; }
+  .story-chip { min-width: 66px; }
+  .story-ring { width: 61px; height: 61px; }
+  .story-ring .avatar { width: 51px; height: 51px; }
+  .story-chip small { font-size: 10px; }
+  .conversation-search { height: 56px; margin: 4px 20px 20px; }
+  .conversation-search input { font-size: 16px; }
+  .chat-list-heading { padding-right: 24px; padding-left: 24px; font-size: 10px; }
+  .chat-list { padding: 0 14px 108px; }
+  .chat-row { min-height: 76px; gap: 14px; padding: 12px 10px; border-radius: 12px; }
+  .chat-avatar { width: 51px; height: 51px; }
+  .chat-row-top strong { font-size: 13px; }
+  .chat-row-top time { font-size: 10px; }
+  .chat-row-bottom > span { font-size: 11px; }
+  .empty-chats { gap: 10px; padding: 42px 25px; }
+  .empty-chats strong { font-size: 13px; }
+  .empty-chats > span:last-child { max-width: 250px; font-size: 11px; }
+  .empty-icon { width: 46px; height: 46px; font-size: 20px; }
+  .conversation { background: radial-gradient(ellipse at 50% 20%, #111116, #050505 58%); }
+  .welcome-screen { padding: 48px; }
+  .welcome-art { width: 220px; height: 220px; margin-bottom: 34px; }
+  .welcome-art-mark { width: 88px; height: 88px; }
+  .welcome-screen > .eyebrow { font-size: 10px; }
+  .welcome-screen h2 { font-size: clamp(40px, 4vw, 55px); }
+  .welcome-screen > p { max-width: 440px; font-size: 14px; }
+  .welcome-shortcut { margin-top: 32px; padding: 10px 15px; font-size: 11px; }
+  .mobile-bottom-nav { right: auto; bottom: 20px; left: 20px; width: 320px; height: 70px; padding: 6px; transform: none; }
+  .mobile-nav-item { height: 56px; gap: 8px; border-radius: 31px; }
+  .mobile-nav-item svg { width: 20px; height: 20px; }
+  .mobile-nav-item > span { font-size: 11px; }
+  .mobile-nav-item.active > span { max-width: 90px; }
+  .floating-plus-button { right: auto; bottom: 105px; left: 282px; }
+  .app-view.chat-open .mobile-bottom-nav { display: flex; }
+  .chat-header { height: 82px; gap: 15px; padding: 0 34px; }
+  .chat-header-copy strong { font-size: 15px; }
+  .chat-header-copy > span { font-size: 11px; }
+  .messages { padding: 26px clamp(28px, 5vw, 78px) 28px; }
+  .message-content { max-width: min(74%, 650px); }
+  .message-bubble p { font-size: 14px; }
+  .message-meta strong { font-size: 11px; }
+  .message-meta time { font-size: 10px; }
+  .composer { min-height: 64px; gap: 12px; margin: 0 34px 25px; padding: 8px 12px 8px 16px; border-radius: 18px; }
+  .composer textarea { font-size: 14px; }
+  .media-button { width: 37px; height: 37px; }
+  .composer-tool-button { width: 35px; height: 35px; }
+  .send-button { width: 42px; height: 42px; border-radius: 13px; }
+  .typing-indicator { font-size: 11px; }
+  .profile-menu { top: 72px; }
+  .app-view[data-mobile-tab="calls"] .sidebar,
+  .app-view[data-mobile-tab="contacts"] .sidebar,
+  .app-view[data-mobile-tab="settings"] .sidebar { z-index: 22; }
+  .app-view[data-mobile-tab="calls"] #mobileCallsPanel,
+  .app-view[data-mobile-tab="contacts"] #mobileContactsPanel,
+  .app-view[data-mobile-tab="settings"] #mobileSettingsPanel {
+    position: fixed;
+    z-index: 22;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 38px 54px 112px;
+    overflow: auto;
+    border-radius: inherit;
+    background: #000;
+  }
+  .app-view[data-mobile-tab="calls"] .mobile-panel-heading,
+  .app-view[data-mobile-tab="contacts"] .mobile-panel-heading,
+  .app-view[data-mobile-tab="settings"] .mobile-panel-heading { width: min(900px, 100%); margin: 0 auto; padding: 16px 0 24px; }
+  .app-view[data-mobile-tab="calls"] .mobile-panel-heading h1,
+  .app-view[data-mobile-tab="contacts"] .mobile-panel-heading h1,
+  .app-view[data-mobile-tab="settings"] .mobile-panel-heading h1 { font-size: 34px; }
+  .app-view[data-mobile-tab="calls"] .mobile-action-list,
+  .app-view[data-mobile-tab="contacts"] .mobile-action-list { width: min(900px, 100%); margin: 0 auto; padding: 0 0 20px; }
+  .app-view[data-mobile-tab="calls"] .mobile-panel-empty,
+  .app-view[data-mobile-tab="contacts"] .mobile-panel-empty { width: min(900px, 100%); margin: 0 auto; }
+  .app-view[data-mobile-tab="settings"] .mobile-settings-profile { width: min(900px, 100%); min-height: min(42vh, 390px); margin: 0 auto 22px; }
+  .app-view[data-mobile-tab="settings"] .mobile-setting-action { width: min(900px, 100%); min-height: 78px; margin: 0 auto 11px; }
+  .app-view[data-mobile-tab="settings"] .mobile-settings-panel { padding-bottom: 112px; }
+}
+
+@media (min-width: 651px) and (max-width: 900px) {
+  .app-view { grid-template-columns: 290px minmax(0, 1fr); }
+  .mobile-bottom-nav { left: 14px; width: 262px; }
+  .floating-plus-button { left: 215px; }
+  .sidebar-header { padding-right: 15px; padding-left: 16px; }
+  .compact-brand > span:last-child { font-size: 25px; letter-spacing: .12em; }
+  .app-view[data-mobile-tab="calls"] #mobileCallsPanel,
+  .app-view[data-mobile-tab="contacts"] #mobileContactsPanel,
+  .app-view[data-mobile-tab="settings"] #mobileSettingsPanel { padding-right: 28px; padding-left: 28px; }
+}
+
+@media (min-width: 901px) {
+  .app-view { width: min(1700px, calc(100vw - 48px)); height: min(1000px, calc(100dvh - 48px)); min-height: 620px; margin: 24px auto; border: 1px solid #25252b; border-radius: 24px; box-shadow: 0 24px 80px rgba(0,0,0,.4); }
+}
