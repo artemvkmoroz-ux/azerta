@@ -17,6 +17,11 @@
 <body>
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
+  <div class="spectrum-background" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
 
   <main id="authView" class="auth-view">
     <section class="auth-brand" aria-label="Азерта">
@@ -150,7 +155,7 @@
           <span id="mobileSettingsAvatar" class="avatar avatar-large"></span>
           <span><strong id="mobileSettingsName"></strong><small id="mobileSettingsNickname"></small></span>
         </div>
-        <button id="mobileAppearanceButton" class="mobile-setting-action" type="button"><span class="mobile-setting-icon">◉</span><span><strong>Кастомизация</strong><small>Цвет, фото профиля и фон чата</small></span><span class="mobile-setting-chevron">⌄</span></button>
+        <button id="mobileAppearanceButton" class="mobile-setting-action" type="button"><span class="mobile-setting-icon">◉</span><span><strong>Кастомизация</strong><small>Цвет, эффекты и шрифт</small></span><span class="mobile-setting-chevron">⌄</span></button>
         <button id="mobileLogoutButton" class="mobile-setting-action mobile-logout-action" type="button"><span class="mobile-setting-icon">↗</span><span><strong>Выйти из аккаунта</strong><small>Завершить текущий сеанс</small></span><span class="mobile-setting-chevron">›</span></button>
       </section>
     </aside>
@@ -346,7 +351,20 @@
       <button id="closeAppearance" class="modal-close" type="button" aria-label="Закрыть">×</button>
       <span class="eyebrow">ВАШ AZERTA</span>
       <h2 id="appearanceTitle">Оформление</h2>
-      <p>Настройте акцент, фото профиля и фон переписки.</p>
+      <p>Настройте эффекты, акцент, шрифт, фото профиля и фон переписки.</p>
+      <section class="setting-section">
+        <div class="setting-heading"><strong>Градиент интерфейса</strong><small>Мягкие оттенки акцента</small></div>
+        <label class="appearance-switch" for="gradientAppearanceToggle">
+          <span>Включить градиент</span>
+          <input id="gradientAppearanceToggle" type="checkbox">
+          <span class="appearance-switch-track" aria-hidden="true"></span>
+        </label>
+      </section>
+      <section class="setting-section">
+        <div class="setting-heading"><strong>Размытие элементов</strong><small id="appearanceBlurValue">0 px</small></div>
+        <label class="appearance-range-label" for="appearanceBlurRange">Сила эффекта</label>
+        <input id="appearanceBlurRange" class="appearance-range" type="range" min="0" max="20" step="1" value="0">
+      </section>
       <section class="setting-section">
         <div class="setting-heading"><strong>Акцентный цвет</strong><small>Видите только вы</small></div>
         <div class="accent-picker-row">
@@ -360,6 +378,23 @@
             <button type="button" class="accent-swatch" data-accent="#ee78ad" aria-label="Розовый"></button>
           </div>
         </div>
+      </section>
+      <section class="setting-section">
+        <div class="setting-heading"><strong>Спектр на фоне</strong><small>Живые полосы под интерфейсом</small></div>
+        <label class="appearance-switch" for="spectrumAppearanceToggle">
+          <span>Показывать спектр</span>
+          <input id="spectrumAppearanceToggle" type="checkbox">
+          <span class="appearance-switch-track" aria-hidden="true"></span>
+        </label>
+      </section>
+      <section class="setting-section">
+        <div class="setting-heading"><strong>Свой шрифт</strong><small>Только на этом устройстве</small></div>
+        <div class="avatar-setting-actions custom-font-actions">
+          <label class="button button-secondary file-picker-button" for="customFontInput">Выбрать файл шрифта</label>
+          <input id="customFontInput" class="visually-hidden" type="file" accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf">
+          <button id="removeCustomFontButton" class="text-button hidden" type="button">Сбросить шрифт</button>
+        </div>
+        <small id="customFontStatus" class="setting-note">WOFF2, WOFF, TTF или OTF · до 5 МБ.</small>
       </section>
       <section class="setting-section">
         <div class="setting-heading"><strong>Тема видеокружков</strong><small>Форма новых видеосообщений</small></div>
