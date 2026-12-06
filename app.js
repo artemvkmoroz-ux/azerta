@@ -232,11 +232,11 @@ function setAuthMode(mode) {
   nameField.classList.toggle("hidden", !signup);
   displayNameInput.required = signup;
   passwordInput.autocomplete = signup ? "new-password" : "current-password";
-  authTitle.innerHTML = signup ? "Создайте место<br>для близких." : "Продолжим<br>разговор?";
+  authTitle.innerHTML = signup ? "Создайте аккаунт<br>Azerta" : "Войдите в Azerta";
   authSubtitle.textContent = signup
-    ? "Придумайте ник и создайте свой аккаунт Azerta."
-    : "Войдите, чтобы снова быть на связи с близкими.";
-  authEyebrow.textContent = signup ? "НАЧНИТЕ СВОЮ ИСТОРИЮ" : "СНОВА РАДЫ ВАС ВИДЕТЬ";
+    ? "Придумайте ник и пароль, чтобы начать общаться."
+    : "Введите ник и пароль, чтобы продолжить.";
+  authEyebrow.textContent = signup ? "СОЗДАЙТЕ СВОЙ АККАУНТ" : "С ВОЗВРАЩЕНИЕМ";
   authSubmit.querySelector("span:first-child").textContent = signup ? "Зарегистрироваться" : "Войти";
 }
 
@@ -915,7 +915,7 @@ async function ensureSignedInProfile(user) {
   $("#mobileSettingsAvatar").innerHTML = avatarMarkup(currentProfile);
   $("#mobileSettingsName").textContent = currentProfile.name;
   setVerifiedName($("#myNickname"), `@${currentProfile.nickname}`, currentUser.uid);
-  setVerifiedName($("#mobileSettingsNickname"), `@${currentProfile.nickname}`, currentUser.uid);
+  setVerifiedName($("#mobileSettingsNickname"), `● В сети · @${currentProfile.nickname}`, currentUser.uid);
   $("#verifiedSettingsSection").classList.toggle("hidden", !canManageVerifiedAccounts());
   updateSettingsVideoBanner(currentProfile).catch((error) => console.warn("Не удалось загрузить видео-баннер профиля.", error));
   setMobileTab("chats");
@@ -1119,7 +1119,7 @@ function listenForVerifiedUsers() {
       if (peerUid) setVerifiedName($("#chatHeaderName"), activeChatData.displayNames?.[currentUser.uid] || directoryCache.get(peerUid)?.name, peerUid);
     }
     setVerifiedName($("#myNickname"), `@${currentProfile.nickname}`, currentUser.uid);
-    setVerifiedName($("#mobileSettingsNickname"), `@${currentProfile.nickname}`, currentUser.uid);
+    setVerifiedName($("#mobileSettingsNickname"), `● В сети · @${currentProfile.nickname}`, currentUser.uid);
   }, (error) => showToast(`Не удалось загрузить отметки аккаунтов: ${friendlyAuthError(error)}`, "error"));
 }
 
@@ -1224,12 +1224,38 @@ async function renderChatList() {
     row.addEventListener("click", () => openChat(row.dataset.chatId));
   });
   chatListElement.querySelector("[data-open-bot]").addEventListener("click", openBotChat);
+  filterConversationList();
   const unreadTotal = chatListData.reduce((total, chat) => total + Number(chat.unread?.[currentUser.uid] || 0), 0);
   const badge = $("#mobileChatsBadge");
   badge.textContent = unreadTotal > 99 ? "99+" : String(unreadTotal);
   badge.classList.toggle("hidden", unreadTotal === 0);
   renderMobileContacts();
   renderMobileCalls();
+}
+
+function filterConversationList() {
+  const search = $("#conversationListSearch");
+  if (!search) return;
+  const queryText = search.value.trim().toLocaleLowerCase("ru");
+  const rows = [...chatListElement.querySelectorAll(".chat-row")];
+  let visibleCount = 0;
+  rows.forEach((row) => {
+    const matches = !queryText || row.textContent.toLocaleLowerCase("ru").includes(queryText);
+    row.classList.toggle("hidden", !matches);
+    if (matches) visibleCount += 1;
+  });
+  $("#chatCount").textContent = String(visibleCount);
+  $("#clearConversationSearch").classList.toggle("hidden", !search.value);
+  const noResults = queryText && visibleCount === 0;
+  $("#emptyChats").classList.toggle("hidden", visibleCount > 0);
+  $("#emptyChats").classList.toggle("search-empty", Boolean(noResults));
+  if (noResults) {
+    $("#emptyChats").querySelector("strong").textContent = "Ничего не найдено";
+    $("#emptyChats").querySelector("span:last-child").textContent = "Попробуйте изменить запрос.";
+  } else {
+    $("#emptyChats").querySelector("strong").textContent = "Здесь появятся ваши чаты";
+    $("#emptyChats").querySelector("span:last-child").textContent = "Нажмите «+», чтобы добавить контакт, создать группу или найти канал.";
+  }
 }
 
 async function renderMobileContacts() {
@@ -3009,6 +3035,13 @@ function setupEvents() {
   $("#emptyAddContactButton").addEventListener("click", openContactDialog);
   $("#addContactButton").addEventListener("click", openPlusMenu);
   $("#mobileAddContactButton").addEventListener("click", openPlusMenu);
+  $("#floatingPlusButton").addEventListener("click", openPlusMenu);
+  $("#conversationListSearch").addEventListener("input", filterConversationList);
+  $("#clearConversationSearch").addEventListener("click", () => {
+    $("#conversationListSearch").value = "";
+    filterConversationList();
+    $("#conversationListSearch").focus();
+  });
   document.querySelectorAll("[data-plus-action]").forEach((button) => {
     button.addEventListener("click", () => {
       $("#plusMenuDialog").classList.add("hidden");
