@@ -156,6 +156,7 @@
           <span><strong id="mobileSettingsName"></strong><small id="mobileSettingsNickname"></small></span>
         </div>
         <button id="mobileAppearanceButton" class="mobile-setting-action" type="button"><span class="mobile-setting-icon">◉</span><span><strong>Кастомизация</strong><small>Цвет, эффекты и шрифт</small></span><span class="mobile-setting-chevron">⌄</span></button>
+        <button id="openStarsButton" class="mobile-setting-action stars-setting-action" type="button"><span class="mobile-setting-icon">⭐</span><span><strong>Звёзды и подарки</strong><small>Задания, подарки и Azerta Premium</small></span><span class="mobile-setting-chevron">›</span></button>
         <button id="mobileLogoutButton" class="mobile-setting-action mobile-logout-action" type="button"><span class="mobile-setting-icon">↗</span><span><strong>Выйти из аккаунта</strong><small>Завершить текущий сеанс</small></span><span class="mobile-setting-chevron">›</span></button>
       </section>
     </aside>
@@ -186,6 +187,7 @@
           </div>
         </header>
         <div id="chatActionsMenu" class="chat-actions-menu hidden">
+          <button id="openChatGiftsButton" type="button"><span>🎁</span> Подарить за звёзды</button>
           <button id="changeChatWallpaperButton" type="button"><span>▧</span> Изменить обои чата</button>
           <button id="openChatAppearanceButton" type="button"><span>✦</span> Открыть оформление</button>
           <button id="clearChatDraftButton" type="button"><span>⌫</span> Очистить черновик</button>
@@ -327,6 +329,36 @@
 
   <div id="storyViewer" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Просмотр истории">
     <article class="story-viewer-card"><button id="closeStoryViewer" class="modal-close" type="button" aria-label="Закрыть">×</button><span id="storyViewerAuthor"></span><p id="storyViewerText"></p><time id="storyViewerTime"></time></article>
+  </div>
+
+  <div id="starsDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="starsTitle">
+    <section class="modal-card stars-card">
+      <button id="closeStarsDialog" class="modal-close" type="button" aria-label="Закрыть">×</button>
+      <span class="eyebrow">ВАША КОЛЛЕКЦИЯ</span>
+      <h2 id="starsTitle">Звёзды Azerta</h2>
+      <p class="stars-intro">Выполняйте задания, отправляйте подарки и открывайте Premium.</p>
+      <div class="stars-wallet"><span class="stars-wallet-icon">⭐</span><span><small>Ваш баланс</small><strong id="starsBalance">Загрузка…</strong></span><span id="infiniteStarsLabel" class="infinite-stars-label hidden">∞ без лимита</span></div>
+      <section class="stars-section">
+        <div class="setting-heading"><strong>Задания</strong><small>Звёзды за полезные дела</small></div>
+        <div id="starTasksList" class="star-tasks-list"></div>
+      </section>
+      <section class="premium-card" id="premiumCard">
+        <div class="premium-card-mark">★</div>
+        <div class="premium-card-copy"><strong>Azerta Premium</strong><small>Золотое оформление и звезда возле имени</small></div>
+        <span class="premium-price">⭐ 500</span>
+        <button id="buyPremiumButton" class="button button-premium" type="button">Купить за звёзды</button>
+        <div id="premiumOwnedLabel" class="premium-owned-label hidden">✓ Premium подключён</div>
+      </section>
+      <section class="stars-section">
+        <div class="setting-heading"><strong>Подарки</strong><small id="giftRecipientLabel">Откройте личный чат, чтобы выбрать получателя</small></div>
+        <div id="starGiftCatalog" class="star-gift-catalog"></div>
+      </section>
+      <section class="stars-section">
+        <div class="setting-heading"><strong>Полученные подарки</strong><small>Ваша коллекция</small></div>
+        <div id="receivedGiftsList" class="received-gifts-list"><span class="setting-note">Пока подарков нет.</span></div>
+      </section>
+      <div id="starsError" class="inline-error hidden" role="alert"></div>
+    </section>
   </div>
 
   <div id="mediaRecorderDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="recordingTitle">
