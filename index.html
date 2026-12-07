@@ -176,13 +176,17 @@
       <div id="chatScreen" class="chat-screen hidden">
         <div id="chatWallpaper" class="chat-wallpaper hidden" aria-hidden="true"><img id="chatWallpaperImage" alt=""></div>
         <header class="chat-header">
-          <button id="mobileBack" class="icon-button mobile-back" type="button" aria-label="Назад к чатам">←</button>
-          <div id="chatHeaderAvatar" class="avatar avatar-medium"></div>
-          <div class="chat-header-copy"><strong id="chatHeaderName"></strong><span id="chatHeaderStatus"><i class="online-dot"></i> Не в сети</span></div>
+          <button id="mobileBack" class="icon-button chat-back-button" type="button" aria-label="Назад к чатам">←</button>
+          <div class="chat-peer-pill">
+            <div id="chatHeaderAvatar" class="avatar avatar-medium"></div>
+            <div class="chat-header-copy"><strong id="chatHeaderName"></strong><span id="chatHeaderStatus"><i class="online-dot"></i> Не в сети</span></div>
+          </div>
           <button id="searchChatButton" class="icon-button chat-search-toggle" type="button" aria-label="Найти сообщение" title="Поиск по переписке">⌕</button>
           <div id="chatHeaderActions" class="chat-header-actions">
-            <button id="audioCallButton" class="icon-button call-button" type="button" aria-label="Позвонить" title="Аудиозвонок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1.03-.24c1.13.37 2.34.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.6 21 3 13.4 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.23.2 2.44.57 3.57a1 1 0 0 1-.25 1.03l-2.22 2.2Z"/></svg></button>
-            <button id="videoCallButton" class="icon-button call-button" type="button" aria-label="Видеозвонок" title="Видеозвонок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-4.5l6 4v-13l-6 4Z"/></svg></button>
+            <div class="chat-call-pill">
+              <button id="audioCallButton" class="icon-button call-button" type="button" aria-label="Позвонить" title="Аудиозвонок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1.03-.24c1.13.37 2.34.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.6 21 3 13.4 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.23.2 2.44.57 3.57a1 1 0 0 1-.25 1.03l-2.22 2.2Z"/></svg></button>
+              <button id="videoCallButton" class="icon-button call-button" type="button" aria-label="Видеозвонок" title="Видеозвонок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-4.5l6 4v-13l-6 4Z"/></svg></button>
+            </div>
             <button id="chatMoreButton" class="icon-button more-button" type="button" aria-label="О чате">···</button>
           </div>
         </header>
@@ -457,11 +461,13 @@
         </div>
       </section>
       <section class="setting-section wallpaper-setting-section">
-        <div class="setting-heading"><strong>Фон переписки</strong><small id="wallpaperChatName">Откройте чат, чтобы изменить фон</small></div>
+        <div class="setting-heading"><strong>Фон переписки</strong><small id="wallpaperChatName">Выберите контакт</small></div>
+        <label class="wallpaper-contact-label" for="wallpaperContactSelect">Контакт</label>
+        <select id="wallpaperContactSelect" class="wallpaper-contact-select" aria-label="Выберите контакт для фона"></select>
         <label id="wallpaperPickerLabel" class="button button-secondary file-picker-button" for="wallpaperImageInput">Выбрать фото для чата</label>
         <input id="wallpaperImageInput" class="visually-hidden" type="file" accept="image/*">
         <button id="removeWallpaperButton" class="text-button hidden" type="button">Убрать фото фона</button>
-        <small class="setting-note">Фон увидят оба участника открытого чата.</small>
+        <small class="setting-note">Фон будет виден только вам. Выберите контакт здесь — открывать чат не нужно.</small>
       </section>
       <section class="setting-section">
         <div class="setting-heading"><strong>Видео-баннер профиля</strong><small>Показывается собеседникам сверху чата</small></div>
