@@ -78,6 +78,7 @@ let currentUser = null;
 let currentProfile = null;
 let activeChat = null;
 let activeChatData = null;
+let appearanceWallpaperChatId = "";
 let activeChannel = false;
 let activeChannelId = "";
 let activeChannelData = null;
@@ -576,34 +577,79 @@ function clearAppearanceError() {
 }
 
 function updateAppearanceWallpaper() {
-  const wallpaperURL = activeChannel ? "" : activeChatData?.wallpapers?.[currentUser?.uid];
+  const wallpaperChat = chatListData.find((chat) => chat.id === appearanceWallpaperChatId)
+    || (activeChatData?.id === appearanceWallpaperChatId ? activeChatData : null);
+  const wallpaperURL = wallpaperChat?.wallpapers?.[currentUser?.uid];
   const wallpaper = $("#chatWallpaper");
-  if (wallpaperURL) {
-    $("#chatWallpaperImage").src = wallpaperURL;
-    wallpaper.classList.remove("hidden");
-    $("#removeWallpaperButton").classList.remove("hidden");
-  } else {
+  if (activeChannel && activeChat === appearanceWallpaperChatId) {
     $("#chatWallpaperImage").removeAttribute("src");
     wallpaper.classList.add("hidden");
-    $("#removeWallpaperButton").classList.add("hidden");
+  } else if (activeChat === appearanceWallpaperChatId && wallpaperURL) {
+    $("#chatWallpaperImage").src = wallpaperURL;
+    wallpaper.classList.remove("hidden");
+  } else if (activeChat === appearanceWallpaperChatId || activeChannel) {
+    $("#chatWallpaperImage").removeAttribute("src");
+    wallpaper.classList.add("hidden");
   }
-  const canChange = Boolean(activeChat && activeChatData && !activeChannel);
+  const canChange = Boolean(wallpaperChat && !["group", "bot"].includes(wallpaperChat.type));
   $("#wallpaperPickerLabel").classList.toggle("disabled", !canChange);
   $("#wallpaperImageInput").disabled = !canChange;
-  const chatName = $("#chatHeaderName").textContent;
+  $("#wallpaperContactSelect").disabled = !chatListData.some((chat) => chat.id === appearanceWallpaperChatId);
+  $("#removeWallpaperButton").classList.toggle("hidden", !wallpaperURL || !canChange);
+  const contactName = $("#wallpaperContactSelect").selectedOptions[0]?.textContent;
   $("#wallpaperChatName").textContent = canChange
-    ? `Общий фон: ${chatName || "открытый чат"}`
-    : "Откройте чат, чтобы изменить фон";
+    ? `Фон для: ${contactName || "выбранного контакта"}`
+    : "Выберите личный чат";
 }
 
-function openAppearanceDialog() {
+async function populateWallpaperContacts() {
+  const select = $("#wallpaperContactSelect");
+  const chats = chatListData.filter((chat) => chat.type !== "group" && chat.type !== "bot"
+    && chat.participants?.includes(currentUser.uid));
+  const contacts = await Promise.all(chats.map(async (chat) => {
+    const otherUid = chat.participants.find((uid) => uid !== currentUser.uid);
+    const person = otherUid ? await getDirectoryUser(otherUid) : null;
+    return { chat, person };
+  }));
+  select.replaceChildren();
+  if (!contacts.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Сначала добавьте контакт";
+    select.append(option);
+    appearanceWallpaperChatId = "";
+    updateAppearanceWallpaper();
+    return;
+  }
+  contacts.forEach(({ chat, person }) => {
+    const option = document.createElement("option");
+    option.value = chat.id;
+    option.textContent = `${chat.displayNames?.[currentUser.uid] || person?.name || "Контакт"}${person?.nickname ? ` · @${person.nickname}` : ""}`;
+    select.append(option);
+  });
+  const selectedChat = contacts.some(({ chat }) => chat.id === activeChat && !activeChannel)
+    ? activeChat
+    : contacts.some(({ chat }) => chat.id === appearanceWallpaperChatId)
+      ? appearanceWallpaperChatId
+      : contacts[0].chat.id;
+  appearanceWallpaperChatId = selectedChat;
+  select.value = selectedChat;
+  updateAppearanceWallpaper();
+}
+
+async function openAppearanceDialog() {
   clearAppearanceError();
   $("#settingsAvatarPreview").innerHTML = avatarMarkup(currentProfile);
   updateSettingsVideoBanner(currentProfile).catch((error) => console.warn("Не удалось загрузить видео-баннер профиля.", error));
-  updateAppearanceWallpaper();
   $("#chatActionsMenu").classList.add("hidden");
   $("#profileMenu").classList.add("hidden");
   appearanceDialog.classList.remove("hidden");
+  try {
+    await populateWallpaperContacts();
+  } catch (error) {
+    console.error("Не удалось загрузить список контактов для фона.", error);
+    showAppearanceError(`Не удалось загрузить контакты: ${friendlyAuthError(error)}`);
+  }
 }
 
 function closeAppearanceDialog() {
@@ -647,11 +693,12 @@ async function uploadAppearanceImage(file, kind) {
     showAppearanceError("Исходное изображение должно быть не больше 20 МБ.");
     return;
   }
-  if (kind === "wallpaper" && (!activeChat || !activeChatData)) {
-    showAppearanceError("Сначала откройте чат, для которого хотите установить фон.");
+  if (kind === "wallpaper" && !chatListData.some((chat) => chat.id === appearanceWallpaperChatId
+    && chat.type !== "group" && chat.type !== "bot")) {
+    showAppearanceError("Выберите личный контакт для фона.");
     return;
   }
-  const wallpaperChatId = kind === "wallpaper" ? activeChat : null;
+  const wallpaperChatId = kind === "wallpaper" ? appearanceWallpaperChatId : null;
   const progress = $("#appearanceProgress");
   const progressBar = progress.querySelector(".upload-track i");
   const progressText = progress.querySelector("strong");
@@ -706,32 +753,37 @@ async function removeAvatar() {
 }
 
 async function saveWallpaper(photoURL, chatId) {
-  if (!chatId || activeChannel) return;
+  if (!chatId || !currentUser) return;
   await updateDoc(doc(db, "chats", chatId), {
     [`wallpapers.${currentUser.uid}`]: photoURL,
     [`wallpaperPaths.${currentUser.uid}`]: deleteField()
   });
-  if (activeChat === chatId && activeChatData) {
-    activeChatData = {
-      ...activeChatData,
-      wallpapers: { ...activeChatData.wallpapers, [currentUser.uid]: photoURL }
+  const chatIndex = chatListData.findIndex((chat) => chat.id === chatId);
+  if (chatIndex >= 0) {
+    chatListData[chatIndex] = {
+      ...chatListData[chatIndex],
+      wallpapers: { ...chatListData[chatIndex].wallpapers, [currentUser.uid]: photoURL }
     };
-    updateAppearanceWallpaper();
   }
-  showToast("Фото установлено на фон чата.");
+  if (activeChatData?.id === chatId) activeChatData = chatListData[chatIndex] || activeChatData;
+  updateAppearanceWallpaper();
+  showToast("Фото установлено на ваш фон переписки.");
 }
 
 async function removeWallpaper() {
-  if (!activeChat || !activeChatData || activeChannel) return;
+  const chatId = appearanceWallpaperChatId;
+  if (!chatId || !chatListData.some((chat) => chat.id === chatId)) return;
   clearAppearanceError();
   try {
-    await updateDoc(doc(db, "chats", activeChat), {
+    await updateDoc(doc(db, "chats", chatId), {
       [`wallpapers.${currentUser.uid}`]: deleteField(),
       [`wallpaperPaths.${currentUser.uid}`]: deleteField()
     });
-    const wallpapers = { ...activeChatData.wallpapers };
+    const chatIndex = chatListData.findIndex((chat) => chat.id === chatId);
+    const wallpapers = { ...(chatListData[chatIndex]?.wallpapers || {}) };
     delete wallpapers[currentUser.uid];
-    activeChatData = { ...activeChatData, wallpapers };
+    if (chatIndex >= 0) chatListData[chatIndex] = { ...chatListData[chatIndex], wallpapers };
+    if (activeChatData?.id === chatId) activeChatData = { ...activeChatData, wallpapers };
     updateAppearanceWallpaper();
     showToast("Фон чата сброшен.");
   } catch (error) {
@@ -3737,6 +3789,10 @@ function setupEvents() {
   $("#wallpaperImageInput").addEventListener("change", (event) => {
     uploadAppearanceImage(event.target.files?.[0], "wallpaper");
     event.target.value = "";
+  });
+  $("#wallpaperContactSelect").addEventListener("change", (event) => {
+    appearanceWallpaperChatId = event.target.value;
+    updateAppearanceWallpaper();
   });
   $("#accentColorPicker").addEventListener("input", (event) => applyAccent(event.target.value));
   $("#accentColorPicker").addEventListener("change", (event) => saveAccent(event.target.value));
