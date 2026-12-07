@@ -62,6 +62,7 @@ const contactPreview = $("#contactPreview");
 const contactDisplayNameField = $("#contactDisplayNameField");
 const mediaRecorderDialog = $("#mediaRecorderDialog");
 const appearanceDialog = $("#appearanceDialog");
+const starsDialog = $("#starsDialog");
 const UPDATES_CHANNEL_ID = "azerta_updates";
 const BOT_CHAT_SUFFIX = "_azerta_bot";
 const STICKERS = ["😀", "🥰", "😂", "😭", "😍", "🤔", "😎", "🥳", "🤗", "👍", "❤️", "🔥", "✨", "🎉", "🐱", "🐰", "🌸", "☕"];
@@ -96,6 +97,7 @@ let chatUnsubscribe = null;
 let messagesUnsubscribe = null;
 let typingUnsubscribe = null;
 let peerProfileUnsubscribe = null;
+let peerStarsUnsubscribe = null;
 let activePeerUid = null;
 let chatListUnsubscribe = null;
 let callListUnsubscribe = null;
@@ -135,9 +137,35 @@ const APPEARANCE_ASSETS_DB = "azerta-local-appearance";
 const FIRESTORE_MEDIA_CHUNK_SIZE = 450 * 1024;
 const FIRESTORE_MEDIA_BATCH_CHUNKS = 8;
 const MAX_INLINE_APPEARANCE_CHARS = 300000;
+const STAR_TASKS = [
+  { id: "daily_checkin", title: "Заглянуть в Azerta", description: "Получайте награду раз в 20 часов.", amount: 10 },
+  { id: "profile_photo", title: "Добавить фото профиля", description: "Покажите друзьям, как вы выглядите.", amount: 20 },
+  { id: "first_chat", title: "Начать первое общение", description: "Создайте личный чат и отправьте привет.", amount: 25 }
+];
+const STAR_GIFTS = [
+  { id: "heart", emoji: "💝", name: "Сердце с бантом", price: 15 },
+  { id: "teddy", emoji: "🧸", name: "Плюшевый мишка", price: 15 },
+  { id: "lollipop", emoji: "🍭", name: "Леденец", price: 15 },
+  { id: "present", emoji: "🎁", name: "Подарочная коробка", price: 25 },
+  { id: "blossom", emoji: "🌸", name: "Цветок сакуры", price: 25 },
+  { id: "rose", emoji: "🌹", name: "Роза", price: 25 },
+  { id: "cake", emoji: "🎂", name: "Торт со свечами", price: 50 },
+  { id: "bouquet", emoji: "💐", name: "Букет цветов", price: 50 },
+  { id: "rocket", emoji: "🚀", name: "Ракета", price: 50 },
+  { id: "trophy", emoji: "🏆", name: "Кубок", price: 100 },
+  { id: "ring", emoji: "💍", name: "Кольцо", price: 100 },
+  { id: "diamond", emoji: "💎", name: "Бриллиант", price: 100 }
+];
+const PREMIUM_PRICE = 500;
+const DAILY_REWARD_COOLDOWN_MS = 20 * 60 * 60 * 1000;
 let activeCustomFont = null;
 let customFontObjectURL = "";
 let appearancePreferences = { gradient: false, blur: 0, spectrum: false };
+let starsWallet = null;
+let starsWalletUnsubscribe = null;
+let receivedGiftsUnsubscribe = null;
+let receivedGiftDocs = [];
+const premiumWalletCache = new Map();
 
 function normalizeNickname(value) {
   return value.trim().replace(/^@/, "").toLowerCase();
@@ -256,11 +284,36 @@ function verifiedBadgeMarkup(uid) {
 }
 
 function setVerifiedName(element, name, uid) {
-  element.innerHTML = `${escapeHTML(name || "Пользователь Azerta")}${verifiedBadgeMarkup(uid)}`;
+  element.innerHTML = `${escapeHTML(name || "Пользователь Azerta")}${premiumBadgeMarkup(uid)}${verifiedBadgeMarkup(uid)}`;
 }
 
 function canManageVerifiedAccounts() {
   return normalizeNickname(currentProfile?.nickname || "") === "moroz";
+}
+
+function hasInfiniteStars() {
+  return ["moroz", "sashazima"].includes(normalizeNickname(currentProfile?.nickname || ""));
+}
+
+function premiumBadgeMarkup(uid) {
+  if (uid === currentUser?.uid) {
+    return starsWallet?.premium ? '<span class="premium-name-star" title="Azerta Premium" aria-label="Azerta Premium">★</span>' : "";
+  }
+  if (premiumWalletCache.get(uid) === true) {
+    return '<span class="premium-name-star" title="Azerta Premium" aria-label="Azerta Premium">★</span>';
+  }
+  if (!premiumWalletCache.has(uid)) {
+    premiumWalletCache.set(uid, null);
+    getDoc(doc(db, "starWallets", uid)).then((walletSnapshot) => {
+      const premium = walletSnapshot.exists() && walletSnapshot.data().premium === true;
+      premiumWalletCache.set(uid, premium);
+      if (premium && activeChat && !activeChannel && renderedMessageDocs.length) renderMessages(renderedMessageDocs);
+    }).catch((error) => {
+      premiumWalletCache.delete(uid);
+      console.warn("Не удалось проверить статус Azerta Premium.", error);
+    });
+  }
+  return "";
 }
 
 function avatarMarkup(person, sizeClass = "") {
@@ -1044,6 +1097,342 @@ async function writeUserProfile(user, { name, nickname } = {}) {
   return currentProfile;
 }
 
+async function ensureStarsWallet() {
+  const walletRef = doc(db, "starWallets", currentUser.uid);
+  let walletData;
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(walletRef);
+    if (snapshot.exists()) {
+      walletData = snapshot.data();
+      return;
+    }
+    walletData = {
+      uid: currentUser.uid,
+      balance: 0,
+      premium: false,
+      dailyClaimAt: null,
+      profileRewardClaimed: false,
+      chatRewardClaimed: false,
+      lastOperationId: "",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    };
+    transaction.set(walletRef, walletData);
+  });
+  starsWallet = walletData;
+  premiumWalletCache.set(currentUser.uid, starsWallet.premium === true);
+  document.body.classList.toggle("premium-active", starsWallet.premium === true);
+}
+
+function listenForStars() {
+  starsWalletUnsubscribe?.();
+  receivedGiftsUnsubscribe?.();
+  starsWalletUnsubscribe = onSnapshot(doc(db, "starWallets", currentUser.uid), (snapshot) => {
+    if (!snapshot.exists()) return;
+    starsWallet = snapshot.data();
+    premiumWalletCache.set(currentUser.uid, starsWallet.premium === true);
+    document.body.classList.toggle("premium-active", starsWallet.premium === true);
+    setVerifiedName($("#myNickname"), `@${currentProfile.nickname}`, currentUser.uid);
+    setVerifiedName($("#mobileSettingsNickname"), `● В сети · @${currentProfile.nickname}`, currentUser.uid);
+    renderStarsDialog();
+  }, (error) => {
+    console.error("Не удалось следить за балансом звёзд.", error);
+    showToast(`Не удалось загрузить звёзды: ${friendlyAuthError(error)}`, "error");
+  });
+  receivedGiftsUnsubscribe = onSnapshot(
+    query(collection(db, "starGifts"), where("recipientId", "==", currentUser.uid)),
+    (snapshot) => {
+      receivedGiftDocs = snapshot.docs.map((giftDoc) => ({ id: giftDoc.id, ...giftDoc.data() }));
+      renderReceivedGifts();
+    },
+    (error) => {
+      console.error("Не удалось загрузить полученные подарки.", error);
+      showToast(`Не удалось загрузить подарки: ${friendlyAuthError(error)}`, "error");
+    }
+  );
+}
+
+function eligibleFirstChat() {
+  return chatListData.find((chat) => !["group", "bot"].includes(chat.type)
+    && Array.isArray(chat.participants)
+    && chat.participants.length === 2
+    && typeof chat.lastMessagesByUid?.[currentUser?.uid] === "string"
+    && chat.lastMessagesByUid[currentUser.uid].length > 0);
+}
+
+function taskCanBeClaimed(task) {
+  if (!starsWallet) return false;
+  if (task.id === "daily_checkin") {
+    const lastClaim = starsWallet.dailyClaimAt?.toDate?.().getTime?.() || 0;
+    return Date.now() - lastClaim >= DAILY_REWARD_COOLDOWN_MS;
+  }
+  if (task.id === "profile_photo") return !starsWallet.profileRewardClaimed && Boolean(currentProfile?.photoURL);
+  if (task.id === "first_chat") return !starsWallet.chatRewardClaimed && Boolean(eligibleFirstChat());
+  return false;
+}
+
+function taskAlreadyClaimed(task) {
+  if (task.id === "profile_photo") return starsWallet?.profileRewardClaimed === true;
+  if (task.id === "first_chat") return starsWallet?.chatRewardClaimed === true;
+  return false;
+}
+
+function renderStarTasks() {
+  const target = $("#starTasksList");
+  if (!target || !starsWallet) return;
+  target.innerHTML = STAR_TASKS.map((task) => {
+    const completed = taskAlreadyClaimed(task);
+    const canClaim = taskCanBeClaimed(task);
+    const dailyLastClaim = starsWallet.dailyClaimAt?.toDate?.().getTime?.() || 0;
+    const waiting = task.id === "daily_checkin" && !canClaim;
+    const status = completed ? "Выполнено" : canClaim ? "Можно забрать" : waiting ? "Вернитесь позже" : "Осталось выполнить";
+    const disabled = !canClaim;
+    return `<article class="star-task-card${completed ? " completed" : ""}">
+      <span class="star-task-icon">${task.id === "daily_checkin" ? "☀" : task.id === "profile_photo" ? "▣" : "✉"}</span>
+      <span class="star-task-copy"><strong>${escapeHTML(task.title)}</strong><small>${escapeHTML(task.description)}</small><small class="star-task-status">${escapeHTML(status)}${waiting && dailyLastClaim ? ` · ${Math.max(1, Math.ceil((DAILY_REWARD_COOLDOWN_MS - (Date.now() - dailyLastClaim)) / 3600000))} ч` : ""}</small></span>
+      <button type="button" class="star-task-claim" data-claim-star-task="${escapeHTML(task.id)}"${disabled ? " disabled" : ""}>${completed ? "✓" : `Забрать · ${task.amount} ⭐`}</button>
+    </article>`;
+  }).join("");
+}
+
+function renderStarGiftCatalog() {
+  const target = $("#starGiftCatalog");
+  if (!target) return;
+  const recipient = giftRecipient();
+  $("#giftRecipientLabel").textContent = recipient
+    ? `Для ${recipient.name || "собеседника"}`
+    : "Откройте личный чат, чтобы выбрать получателя";
+  target.innerHTML = STAR_GIFTS.map((gift) => `<article class="star-gift-card">
+    <span class="star-gift-emoji" aria-hidden="true">${gift.emoji}</span>
+    <strong>${escapeHTML(gift.name)}</strong>
+    <small>⭐ ${gift.price}</small>
+    <button type="button" data-send-star-gift="${escapeHTML(gift.id)}"${recipient ? "" : " disabled"}>Подарить</button>
+  </article>`).join("");
+}
+
+function giftRecipient() {
+  if (!activeChat || activeChannel || activeChatData?.type === "group" || activeChatData?.type === "bot") return null;
+  const recipientId = activeChatData?.participants?.find((uid) => uid !== currentUser?.uid);
+  if (!recipientId) return null;
+  return { uid: recipientId, name: $("#chatHeaderName").textContent || activeChatData?.title || directoryCache.get(recipientId)?.name };
+}
+
+function renderReceivedGifts() {
+  const target = $("#receivedGiftsList");
+  if (!target) return;
+  const sorted = [...receivedGiftDocs].sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+  if (!sorted.length) {
+    target.innerHTML = '<span class="setting-note">Пока подарков нет.</span>';
+    return;
+  }
+  target.innerHTML = sorted.slice(0, 12).map((gift) => {
+    const item = STAR_GIFTS.find((candidate) => candidate.id === gift.itemId);
+    if (!item) return "";
+    return `<article class="received-gift-row"><span>${item.emoji}</span><div><strong>${escapeHTML(item.name)}</strong><small>От ${escapeHTML(gift.senderName || "пользователя Azerta")} · ⭐ ${item.price}</small></div></article>`;
+  }).join("");
+}
+
+function renderStarsDialog() {
+  if (!starsWallet) return;
+  const unlimited = hasInfiniteStars();
+  $("#starsBalance").textContent = unlimited ? "∞" : String(starsWallet.balance || 0);
+  $("#infiniteStarsLabel").classList.toggle("hidden", !unlimited);
+  $("#buyPremiumButton").classList.toggle("hidden", starsWallet.premium === true);
+  $("#premiumOwnedLabel").classList.toggle("hidden", starsWallet.premium !== true);
+  $("#premiumCard").classList.toggle("premium-owned", starsWallet.premium === true);
+  renderStarTasks();
+  renderStarGiftCatalog();
+  renderReceivedGifts();
+}
+
+function openStarsDialog() {
+  $("#starsError").classList.add("hidden");
+  renderStarsDialog();
+  starsDialog.classList.remove("hidden");
+}
+
+function showStarsError(message) {
+  const element = $("#starsError");
+  element.textContent = message;
+  element.classList.remove("hidden");
+}
+
+async function claimStarTask(taskId) {
+  const task = STAR_TASKS.find((candidate) => candidate.id === taskId);
+  if (!task || !currentUser || !starsWallet) return;
+  const walletRef = doc(db, "starWallets", currentUser.uid);
+  const profileRef = doc(db, "users", currentUser.uid);
+  const operationRef = doc(collection(db, "starOperations"));
+  const firstChat = task.id === "first_chat" ? eligibleFirstChat() : null;
+  try {
+    await runTransaction(db, async (transaction) => {
+      const walletSnapshot = await transaction.get(walletRef);
+      if (!walletSnapshot.exists()) throw new Error("Кошелёк ещё не готов. Закройте окно и попробуйте снова.");
+      const wallet = walletSnapshot.data();
+      if (task.id === "daily_checkin") {
+        const lastClaim = wallet.dailyClaimAt?.toDate?.().getTime?.() || 0;
+        if (Date.now() - lastClaim < DAILY_REWARD_COOLDOWN_MS) throw new Error("Ежедневную награду можно забрать раз в 20 часов.");
+      }
+      if (task.id === "profile_photo") {
+        const profileSnapshot = await transaction.get(profileRef);
+        if (wallet.profileRewardClaimed) throw new Error("Награда за фото уже получена.");
+        if (!profileSnapshot.exists() || !profileSnapshot.data().photoURL) throw new Error("Сначала добавьте фото профиля в настройках.");
+      }
+      if (task.id === "first_chat") {
+        if (wallet.chatRewardClaimed) throw new Error("Награда за первое общение уже получена.");
+        if (!firstChat) throw new Error("Сначала начните личный чат с контактом.");
+        const chatSnapshot = await transaction.get(doc(db, "chats", firstChat.id));
+        if (!chatSnapshot.exists() || !chatSnapshot.data().participants?.includes(currentUser.uid)) {
+          throw new Error("Не удалось подтвердить личный чат.");
+        }
+        const lastMessageId = chatSnapshot.data().lastMessagesByUid?.[currentUser.uid];
+        if (!lastMessageId) {
+          throw new Error("Отправьте сообщение в личном чате, чтобы выполнить задание.");
+        }
+        const messageSnapshot = await transaction.get(doc(db, "chats", firstChat.id, "messages", lastMessageId));
+        if (!messageSnapshot.exists() || messageSnapshot.data().senderId !== currentUser.uid) {
+          throw new Error("Не удалось подтвердить ваше сообщение.");
+        }
+        firstChat.messageId = lastMessageId;
+      }
+      const operation = { senderId: currentUser.uid, type: "task", taskId, amount: task.amount, createdAt: serverTimestamp() };
+      if (task.id === "first_chat") {
+        operation.chatId = firstChat.id;
+        operation.messageId = firstChat.messageId;
+      }
+      const patch = {
+        balance: hasInfiniteStars() ? wallet.balance : wallet.balance + task.amount,
+        lastOperationId: operationRef.id,
+        updatedAt: serverTimestamp()
+      };
+      if (task.id === "daily_checkin") patch.dailyClaimAt = serverTimestamp();
+      if (task.id === "profile_photo") patch.profileRewardClaimed = true;
+      if (task.id === "first_chat") patch.chatRewardClaimed = true;
+      transaction.set(operationRef, operation);
+      transaction.update(walletRef, patch);
+    });
+    showToast(`Задание выполнено: +${task.amount} ⭐`);
+  } catch (error) {
+    showStarsError(error.message || friendlyAuthError(error));
+  }
+}
+
+async function buyAzertaPremium() {
+  if (!currentUser || !starsWallet) return;
+  const walletRef = doc(db, "starWallets", currentUser.uid);
+  const operationRef = doc(collection(db, "starOperations"));
+  try {
+    await runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(walletRef);
+      if (!snapshot.exists()) throw new Error("Кошелёк не найден.");
+      const wallet = snapshot.data();
+      if (wallet.premium) throw new Error("Azerta Premium уже подключён.");
+      if (!hasInfiniteStars() && wallet.balance < PREMIUM_PRICE) throw new Error(`Для покупки нужно ${PREMIUM_PRICE} ⭐.`);
+      transaction.set(operationRef, { senderId: currentUser.uid, type: "premium", amount: PREMIUM_PRICE, createdAt: serverTimestamp() });
+      transaction.update(walletRef, {
+        balance: hasInfiniteStars() ? wallet.balance : wallet.balance - PREMIUM_PRICE,
+        premium: true,
+        lastOperationId: operationRef.id,
+        updatedAt: serverTimestamp()
+      });
+    });
+    showToast("Azerta Premium подключён!");
+  } catch (error) {
+    showStarsError(error.message || friendlyAuthError(error));
+  }
+}
+
+async function sendStarGift(itemId) {
+  const item = STAR_GIFTS.find((gift) => gift.id === itemId);
+  const recipient = giftRecipient();
+  if (!item || !recipient || !currentUser || !starsWallet) {
+    showStarsError("Подарки можно отправлять только в личном чате.");
+    return;
+  }
+  const walletRef = doc(db, "starWallets", currentUser.uid);
+  const chatRef = doc(db, "chats", activeChat);
+  const operationRef = doc(collection(db, "starOperations"));
+  const giftRef = doc(db, "starGifts", operationRef.id);
+  const messageRef = doc(collection(db, "chats", activeChat, "messages"));
+  try {
+    await runTransaction(db, async (transaction) => {
+      const [walletSnapshot, chatSnapshot] = await Promise.all([
+        transaction.get(walletRef),
+        transaction.get(chatRef)
+      ]);
+      if (!walletSnapshot.exists() || !chatSnapshot.exists()) throw new Error("Не удалось загрузить кошелёк или чат.");
+      const wallet = walletSnapshot.data();
+      const chat = chatSnapshot.data();
+      if (!chat.participants?.includes(currentUser.uid) || !chat.participants.includes(recipient.uid) || chat.participants.length !== 2) {
+        throw new Error("Получатель больше не состоит в этом личном чате.");
+      }
+      if (!hasInfiniteStars() && wallet.balance < item.price) throw new Error(`Не хватает звёзд. Нужно ${item.price} ⭐.`);
+      const text = `Подарок: ${item.name} ${item.emoji}`;
+      const message = {
+        senderId: currentUser.uid,
+        senderName: currentProfile.name,
+        text,
+        imageURL: "",
+        mediaURL: "",
+        mediaType: "",
+        messageKind: "gift",
+        giftOperationId: operationRef.id,
+        giftItemId: item.id,
+        circleTheme: "",
+        imageChunkCount: 0,
+        imageMimeType: "",
+        mediaChunkCount: 0,
+        mediaMimeType: "",
+        duration: 0,
+        mediaReady: true,
+        createdAt: serverTimestamp(),
+        readBy: [currentUser.uid],
+        hiddenFor: [],
+        deleted: false
+      };
+      transaction.set(operationRef, {
+        senderId: currentUser.uid,
+        recipientId: recipient.uid,
+        chatId: activeChat,
+        type: "gift",
+        itemId: item.id,
+        messageId: messageRef.id,
+        amount: item.price,
+        createdAt: serverTimestamp()
+      });
+      transaction.set(giftRef, {
+        senderId: currentUser.uid,
+        recipientId: recipient.uid,
+        chatId: activeChat,
+        operationId: operationRef.id,
+        itemId: item.id,
+        amount: item.price,
+        senderName: currentProfile.name,
+        createdAt: serverTimestamp()
+      });
+      transaction.set(messageRef, message);
+      transaction.update(walletRef, {
+        balance: hasInfiniteStars() ? wallet.balance : wallet.balance - item.price,
+        lastOperationId: operationRef.id,
+        updatedAt: serverTimestamp()
+      });
+      transaction.update(chatRef, {
+        lastMessage: { text, senderId: currentUser.uid, senderName: currentProfile.name, mediaType: "", messageKind: "gift" },
+        lastMessageId: messageRef.id,
+        lastSenderId: currentUser.uid,
+        updatedAt: serverTimestamp(),
+        [`unread.${currentUser.uid}`]: 0,
+        [`unread.${recipient.uid}`]: increment(1),
+        [`lastMessagesByUid.${currentUser.uid}`]: messageRef.id
+      });
+    });
+    starsDialog.classList.add("hidden");
+    showToast(`Подарок «${item.name}» отправлен!`);
+  } catch (error) {
+    showStarsError(error.message || friendlyAuthError(error));
+  }
+}
+
 async function submitAuth(event) {
   event.preventDefault();
   clearAuthError();
@@ -1098,6 +1487,8 @@ async function signInGoogle() {
 async function ensureSignedInProfile(user) {
   currentUser = user;
   await writeUserProfile(user);
+  await ensureStarsWallet();
+  listenForStars();
   applyAccent(currentProfile.appearance?.accent || localStorage.getItem("azerta-accent") || DEFAULT_ACCENT);
   applyCircleTheme(currentProfile.appearance?.circleTheme || "bunny");
   authView.classList.add("hidden");
@@ -1129,6 +1520,7 @@ function stopChatListeners() {
   messagesUnsubscribe?.();
   typingUnsubscribe?.();
   peerProfileUnsubscribe?.();
+  peerStarsUnsubscribe?.();
   mediaObserver?.disconnect();
   mediaObserver = null;
   for (const cachedMedia of mediaObjectUrlCache.values()) {
@@ -1140,6 +1532,7 @@ function stopChatListeners() {
   messagesUnsubscribe = null;
   typingUnsubscribe = null;
   peerProfileUnsubscribe = null;
+  peerStarsUnsubscribe = null;
   activePeerUid = null;
   activeChannel = false;
   activeChannelId = "";
@@ -1148,6 +1541,8 @@ function stopChatListeners() {
 
 function stopAppListeners() {
   stopChatListeners();
+  starsWalletUnsubscribe?.();
+  receivedGiftsUnsubscribe?.();
   chatListUnsubscribe?.();
   callListUnsubscribe?.();
   channelListUnsubscribe?.();
@@ -1159,6 +1554,12 @@ function stopAppListeners() {
   channelListUnsubscribe = null;
   storyUnsubscribe = null;
   verifiedUsersUnsubscribe = null;
+  starsWalletUnsubscribe = null;
+  receivedGiftsUnsubscribe = null;
+  starsWallet = null;
+  receivedGiftDocs = [];
+  premiumWalletCache.clear();
+  document.body.classList.remove("premium-active");
   verifiedUsers.clear();
   renderedMessageDocs = [];
 }
@@ -1169,6 +1570,7 @@ function listenForChats() {
   chatListUnsubscribe = onSnapshot(chatsQuery, async (snapshot) => {
     chatListData = snapshot.docs.map((chatDoc) => ({ id: chatDoc.id, ...chatDoc.data() }));
     chatListData.sort((a, b) => timestampMillis(b.updatedAt) - timestampMillis(a.updatedAt));
+    renderStarTasks();
     $("#chatCount").textContent = String(chatListData.length);
     $("#emptyChats").classList.add("hidden");
     await renderChatList();
@@ -1300,6 +1702,22 @@ async function getDirectoryUser(uid) {
   return user;
 }
 
+function listenForPeerPremium(uid) {
+  peerStarsUnsubscribe?.();
+  peerStarsUnsubscribe = onSnapshot(doc(db, "starWallets", uid), (snapshot) => {
+    premiumWalletCache.set(uid, snapshot.exists() && snapshot.data().premium === true);
+    renderChatList();
+    renderMobileContacts();
+    if (activeChat && !activeChannel && renderedMessageDocs.length) renderMessages(renderedMessageDocs);
+    if (activeChatData?.participants?.includes(uid)) {
+      setVerifiedName($("#chatHeaderName"), activeChatData.displayNames?.[currentUser.uid] || directoryCache.get(uid)?.name, uid);
+    }
+  }, (error) => {
+    console.error("Не удалось следить за статусом Premium собеседника.", error);
+    showToast(`Не удалось обновить статус Premium: ${friendlyAuthError(error)}`, "error");
+  });
+}
+
 function listenForVerifiedUsers() {
   verifiedUsersUnsubscribe?.();
   verifiedUsersUnsubscribe = onSnapshot(collection(db, "verifiedUsers"), (snapshot) => {
@@ -1410,7 +1828,7 @@ async function renderChatList() {
     const typeClass = chat.type === "group" ? " group-chat-row" : "";
     return `<button class="chat-row${selected}${typeClass}" type="button" data-chat-id="${escapeHTML(chat.id)}">
       <span class="avatar chat-avatar">${avatarMarkup(person)}</span>
-      <span class="chat-row-copy"><span class="chat-row-top"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${verifiedBadgeMarkup(person.uid)}</strong><time>${escapeHTML(timeLabel(chat.updatedAt))}</time></span>
+      <span class="chat-row-copy"><span class="chat-row-top"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${premiumBadgeMarkup(person.uid)}${verifiedBadgeMarkup(person.uid)}</strong><time>${escapeHTML(timeLabel(chat.updatedAt))}</time></span>
       <span class="chat-row-bottom"><span>${escapeHTML(preview)}</span>${unread ? `<i class="unread-badge">${unread > 99 ? "99+" : unread}</i>` : ""}</span></span>
     </button>`;
   }).join("");
@@ -1462,7 +1880,7 @@ async function renderMobileContacts() {
   if (version !== mobileContactsRenderVersion) return;
   mobileContactsList.innerHTML = rows.map(({ chat, person }) => `<button class="mobile-contact-row" type="button" data-contact-chat-id="${escapeHTML(chat.id)}">
     <span class="avatar chat-avatar">${avatarMarkup(person)}</span>
-    <span class="mobile-action-copy"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${verifiedBadgeMarkup(person.uid)}</strong><small>@${escapeHTML(person.nickname || "")}</small></span>
+    <span class="mobile-action-copy"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${premiumBadgeMarkup(person.uid)}${verifiedBadgeMarkup(person.uid)}</strong><small>@${escapeHTML(person.nickname || "")}</small></span>
     <span class="mobile-setting-chevron">›</span>
   </button>`).join("");
   mobileContactsList.querySelectorAll("[data-contact-chat-id]").forEach((row) => {
@@ -1752,6 +2170,7 @@ async function openChat(chatId) {
     $("#chatHeaderActions").classList.remove("hidden");
     if (activePeerUid !== otherUid) {
       peerProfileUnsubscribe?.();
+      listenForPeerPremium(otherUid);
       activePeerUid = otherUid;
       peerProfileUnsubscribe = onSnapshot(doc(db, "userDirectory", otherUid), (profileSnapshot) => {
         if (!profileSnapshot.exists()) return;
@@ -2094,6 +2513,8 @@ function renderMessages(messageDocs) {
       ? `<span class="deleted-message">Сообщение удалено</span>`
       : message.messageKind === "sticker"
         ? `<span class="sticker-message" aria-label="Стикер">${escapeHTML(message.text)}</span>`
+      : message.messageKind === "gift"
+        ? giftMessageMarkup(message)
       : `${message.text ? `<p>${linkifyMessageText(message.text)}</p>` : ""}${imageMarkup}${audioMarkup}${videoMarkup}${regularVideoMarkup}`;
     const receipt = mine ? `<span class="receipt${(message.readBy || []).length > 1 ? " seen" : ""}" title="${(message.readBy || []).length > 1 ? "Просмотрено" : "Отправлено"}">${(message.readBy || []).length > 1 ? "✓✓" : "✓"}</span>` : "";
     const replyAction = !activeChannel || canPostActiveChannel()
@@ -2105,7 +2526,7 @@ function renderMessages(messageDocs) {
     const controls = !message.deleted ? `<span class="message-actions">${textActions}<button type="button" data-delete-for-me="${escapeHTML(item.id)}" title="Удалить у себя">Удалить</button>${mine ? `<button type="button" data-delete-everyone="${escapeHTML(item.id)}" title="Удалить у всех">У всех</button>` : ""}</span>` : "";
     return `${divider}<article class="message-row${mine ? " mine" : ""}" data-message-id="${escapeHTML(item.id)}">
       ${mine ? "" : `<span class="avatar message-avatar">${avatarMarkup({ uid: message.senderId, name: message.senderName })}</span>`}
-      <div class="message-content"><div class="message-meta">${mine ? "" : `<strong>${escapeHTML(message.senderName || "Пользователь Azerta")}${verifiedBadgeMarkup(message.senderId)}</strong>`}<time>${escapeHTML(timeLabel(message.createdAt))}</time></div>
+      <div class="message-content"><div class="message-meta">${mine ? "" : `<strong>${escapeHTML(message.senderName || "Пользователь Azerta")}${premiumBadgeMarkup(message.senderId)}${verifiedBadgeMarkup(message.senderId)}</strong>`}<time>${escapeHTML(timeLabel(message.createdAt))}</time></div>
       <div class="message-bubble">${body}<div class="message-foot">${receipt}${controls}</div></div></div>
     </article>`;
   }).join("");
@@ -2141,6 +2562,12 @@ function renderMessages(messageDocs) {
   if (previousScroll < 120) messagesElement.scrollTop = messagesElement.scrollHeight;
   updateJumpToLatestButton();
   updateMessageSearch();
+}
+
+function giftMessageMarkup(message) {
+  const gift = STAR_GIFTS.find((item) => item.id === message.giftItemId);
+  if (!gift) return `<p>${linkifyMessageText(message.text || "Вам отправили подарок.")}</p>`;
+  return `<div class="gift-message-card"><span class="gift-message-glow"></span><span class="gift-message-emoji">${gift.emoji}</span><strong>${escapeHTML(gift.name)}</strong><small>Подарок от ${escapeHTML(message.senderName || "пользователя Azerta")}</small><span class="gift-message-price">⭐ ${gift.price}</span></div>`;
 }
 
 function draftStorageKey(chatId) {
@@ -2405,6 +2832,7 @@ async function saveBotReply(chatId, text) {
   batch.set(messageRef, message);
   batch.update(parentRef, {
     lastMessage: { text, senderId: "azerta-bot", senderName: "Azerta Бот", mediaType: "", messageKind: "" },
+    lastMessageId: messageRef.id,
     lastSenderId: "azerta-bot",
     updatedAt: serverTimestamp()
   });
@@ -2484,7 +2912,9 @@ async function saveMessage({
       }
       const updates = {
         lastMessage,
+        lastMessageId: messageRef.id,
         lastSenderId: senderId,
+        [`lastMessagesByUid.${senderId}`]: messageRef.id,
         updatedAt: serverTimestamp(),
         [`unread.${currentUser.uid}`]: 0
       };
@@ -3273,6 +3703,24 @@ function setupEvents() {
     if (event.target === event.currentTarget) event.currentTarget.classList.add("hidden");
   });
   $("#mobileAppearanceButton").addEventListener("click", openAppearanceDialog);
+  $("#openStarsButton").addEventListener("click", openStarsDialog);
+  $("#openChatGiftsButton").addEventListener("click", () => {
+    $("#chatActionsMenu").classList.add("hidden");
+    openStarsDialog();
+  });
+  $("#closeStarsDialog").addEventListener("click", () => starsDialog.classList.add("hidden"));
+  $("#buyPremiumButton").addEventListener("click", buyAzertaPremium);
+  $("#starTasksList").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-claim-star-task]");
+    if (button) claimStarTask(button.dataset.claimStarTask);
+  });
+  $("#starGiftCatalog").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-send-star-gift]");
+    if (button) sendStarGift(button.dataset.sendStarGift);
+  });
+  starsDialog.addEventListener("click", (event) => {
+    if (event.target === starsDialog) starsDialog.classList.add("hidden");
+  });
   $("#mobileLogoutButton").addEventListener("click", logout);
   $("#openAppearanceButton").addEventListener("click", openAppearanceDialog);
   $("#closeAppearance").addEventListener("click", closeAppearanceDialog);
@@ -3365,6 +3813,7 @@ function setupEvents() {
       if (!mediaRecorderDialog.classList.contains("hidden")) cancelMediaRecording();
       if (!addContactDialog.classList.contains("hidden")) closeContactDialog();
       if (!appearanceDialog.classList.contains("hidden")) closeAppearanceDialog();
+      starsDialog.classList.add("hidden");
       $("#stickerPicker").classList.add("hidden");
       $("#storyViewer").classList.add("hidden");
       ["groupDialog", "channelDialog", "storyDialog", "plusMenuDialog", "channelDirectoryDialog"].forEach((id) => $(`#${id}`).classList.add("hidden"));
@@ -3492,6 +3941,7 @@ onAuthStateChanged(auth, async (user) => {
     activeChatData = null;
     chatListData = [];
     callHistoryData = [];
+    starsDialog.classList.add("hidden");
     appView.classList.add("hidden");
     appView.classList.remove("chat-open");
     authView.classList.remove("hidden");
