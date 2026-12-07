@@ -119,6 +119,8 @@ let callDurationTimer = null;
 let callStartedAt = 0;
 let directoryCache = new Map();
 let chatListData = [];
+let notificationLastMessageIds = new Map();
+let notificationsPrimed = false;
 let pendingMediaRecording = null;
 let mediaRecorder = null;
 let recordingStream = null;
@@ -135,6 +137,7 @@ const mediaObjectUrlCache = new Map();
 const DEFAULT_ACCENT = "#a293ff";
 const APPEARANCE_PREFERENCES_KEY = "azerta-visual-preferences";
 const APPEARANCE_ASSETS_DB = "azerta-local-appearance";
+const NOTIFICATIONS_ENABLED_KEY = "azerta-notifications-enabled";
 const FIRESTORE_MEDIA_CHUNK_SIZE = 450 * 1024;
 const FIRESTORE_MEDIA_BATCH_CHUNKS = 8;
 const MAX_INLINE_APPEARANCE_CHARS = 300000;
@@ -639,6 +642,7 @@ async function populateWallpaperContacts() {
 
 async function openAppearanceDialog() {
   clearAppearanceError();
+  updateNotificationsSettings();
   $("#settingsAvatarPreview").innerHTML = avatarMarkup(currentProfile);
   updateSettingsVideoBanner(currentProfile).catch((error) => console.warn("Не удалось загрузить видео-баннер профиля.", error));
   $("#chatActionsMenu").classList.add("hidden");
@@ -1614,13 +1618,29 @@ function stopAppListeners() {
   document.body.classList.remove("premium-active");
   verifiedUsers.clear();
   renderedMessageDocs = [];
+  notificationLastMessageIds.clear();
+  notificationsPrimed = false;
 }
 
 function listenForChats() {
   chatListUnsubscribe?.();
+  notificationLastMessageIds.clear();
+  notificationsPrimed = false;
   const chatsQuery = query(collection(db, "chats"), where("participants", "array-contains", currentUser.uid));
   chatListUnsubscribe = onSnapshot(chatsQuery, async (snapshot) => {
     chatListData = snapshot.docs.map((chatDoc) => ({ id: chatDoc.id, ...chatDoc.data() }));
+    for (const chatDoc of snapshot.docs) {
+      const chat = { id: chatDoc.id, ...chatDoc.data() };
+      const previousMessageId = notificationLastMessageIds.get(chat.id);
+      const lastMessageId = chat.lastMessageId || "";
+      if (notificationsPrimed && previousMessageId && lastMessageId
+        && previousMessageId !== lastMessageId
+        && (chat.lastSenderId || chat.lastMessage?.senderId) !== currentUser.uid) {
+        notifyIncomingChatMessage(chat);
+      }
+      notificationLastMessageIds.set(chat.id, lastMessageId);
+    }
+    if (!snapshot.metadata.fromCache) notificationsPrimed = true;
     chatListData.sort((a, b) => timestampMillis(b.updatedAt) - timestampMillis(a.updatedAt));
     renderStarTasks();
     $("#chatCount").textContent = String(chatListData.length);
@@ -1743,6 +1763,108 @@ function showStory(storyId) {
 
 function timestampMillis(timestamp) {
   return timestamp?.toMillis ? timestamp.toMillis() : timestamp?.seconds ? timestamp.seconds * 1000 : 0;
+}
+
+function notificationsEnabled() {
+  return typeof window.Notification !== "undefined"
+    && Notification.permission === "granted"
+    && localStorage.getItem(NOTIFICATIONS_ENABLED_KEY) === "true";
+}
+
+function updateNotificationsSettings() {
+  const button = $("#enableNotificationsButton");
+  const status = $("#notificationsStatus");
+  if (!("Notification" in window)) {
+    status.textContent = "Этот браузер не поддерживает уведомления";
+    button.textContent = "Уведомления недоступны";
+    button.disabled = true;
+    return;
+  }
+  button.disabled = false;
+  if (Notification.permission === "denied") {
+    status.textContent = "Запрещены в настройках браузера";
+    button.textContent = "Разрешите в настройках браузера";
+    button.disabled = true;
+  } else if (notificationsEnabled()) {
+    status.textContent = "Включены на этом устройстве";
+    button.textContent = "Выключить уведомления";
+  } else {
+    status.textContent = "Выключены";
+    button.textContent = "Включить уведомления";
+  }
+}
+
+async function toggleBrowserNotifications() {
+  if (!("Notification" in window)) {
+    showToast("Этот браузер не поддерживает уведомления.", "error");
+    updateNotificationsSettings();
+    return;
+  }
+  if (notificationsEnabled()) {
+    localStorage.removeItem(NOTIFICATIONS_ENABLED_KEY);
+    updateNotificationsSettings();
+    showToast("Уведомления выключены на этом устройстве.");
+    return;
+  }
+  if (!window.isSecureContext) {
+    showToast("Для уведомлений откройте Azerta через HTTPS или localhost.", "error");
+    return;
+  }
+  try {
+    const permission = Notification.permission === "default"
+      ? await Notification.requestPermission()
+      : Notification.permission;
+    if (permission !== "granted") {
+      showToast(permission === "denied"
+        ? "Разрешите уведомления для Azerta в настройках браузера."
+        : "Разрешение на уведомления не выдано.", "error");
+      updateNotificationsSettings();
+      return;
+    }
+    localStorage.setItem(NOTIFICATIONS_ENABLED_KEY, "true");
+    updateNotificationsSettings();
+    showToast("Уведомления о новых сообщениях включены.");
+  } catch (error) {
+    console.error("Не удалось включить уведомления браузера.", error);
+    showToast(`Не удалось включить уведомления: ${friendlyAuthError(error)}`, "error");
+  }
+}
+
+async function notifyIncomingChatMessage(chat) {
+  if (!notificationsEnabled() || document.visibilityState !== "hidden") return;
+  const senderId = chat.lastSenderId || chat.lastMessage?.senderId;
+  if (!senderId || senderId === currentUser.uid) return;
+  const peerUid = chat.participants?.find((uid) => uid !== currentUser.uid);
+  const isGroup = chat.type === "group";
+  if (!peerUid && !isGroup) return;
+  try {
+    const person = isGroup ? null : await getDirectoryUser(peerUid);
+    if (!notificationsEnabled() || document.visibilityState !== "hidden") return;
+    const title = isGroup
+      ? `${chat.title || "Группа"} · ${chat.lastMessage?.senderName || "Новое сообщение"}`
+      : chat.displayNames?.[currentUser.uid] || person?.name || "Новое сообщение";
+    const lastMessage = chat.lastMessage || {};
+    const body = lastMessage.text
+      || (lastMessage.messageKind === "gift" ? "Отправил(а) вам подарок" : "")
+      || (lastMessage.mediaType === "image" ? "Отправил(а) фото" : "")
+      || (lastMessage.mediaType === "video" ? "Отправил(а) видео" : "")
+      || (lastMessage.mediaType === "voice" ? "Отправил(а) голосовое сообщение" : "")
+      || (lastMessage.mediaType === "video-circle" ? "Отправил(а) видеокружок" : "")
+      || "Новое сообщение";
+    const notification = new Notification(title, {
+      body: body.slice(0, 180),
+      icon: "icon.png",
+      tag: `azerta-chat-${chat.id}`
+    });
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+      if (chat.type === "channel") openChannel(chat.id);
+      else openChat(chat.id);
+    };
+  } catch (error) {
+    console.warn("Не удалось показать уведомление о сообщении.", error);
+  }
 }
 
 async function getDirectoryUser(uid) {
@@ -3775,6 +3897,7 @@ function setupEvents() {
   });
   $("#mobileLogoutButton").addEventListener("click", logout);
   $("#openAppearanceButton").addEventListener("click", openAppearanceDialog);
+  $("#enableNotificationsButton").addEventListener("click", toggleBrowserNotifications);
   $("#closeAppearance").addEventListener("click", closeAppearanceDialog);
   $("#verifiedGrantForm").addEventListener("submit", grantVerifiedUser);
   $("#avatarImageInput").addEventListener("change", (event) => {
