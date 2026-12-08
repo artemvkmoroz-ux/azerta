@@ -1848,8 +1848,9 @@ async function notifyIncomingChatMessage(chat) {
       || (lastMessage.messageKind === "gift" ? "Отправил(а) вам подарок" : "")
       || (lastMessage.mediaType === "image" ? "Отправил(а) фото" : "")
       || (lastMessage.mediaType === "video" ? "Отправил(а) видео" : "")
-      || (lastMessage.mediaType === "voice" ? "Отправил(а) голосовое сообщение" : "")
+      || (lastMessage.mediaType === "audio" ? "Отправил(а) голосовое сообщение" : "")
       || (lastMessage.mediaType === "video-circle" ? "Отправил(а) видеокружок" : "")
+      || (lastMessage.mediaType === "file" ? `Отправил(а) файл: ${lastMessage.fileName || "Файл"}` : "")
       || "Новое сообщение";
     const notification = new Notification(title, {
       body: body.slice(0, 180),
@@ -2150,6 +2151,7 @@ function messagePreview(message) {
   if (message.mediaType === "audio") return "🎙 Голосовое сообщение";
   if (message.mediaType === "video-circle") return "◉ Видеокружок";
   if (message.mediaType === "video") return "🎬 Видео";
+  if (message.mediaType === "file") return `📎 ${message.fileName || "Файл"}`;
   if (message.imageURL || message.imageChunkCount) return "Изображение";
   return "Сообщение";
 }
@@ -2683,13 +2685,16 @@ function renderMessages(messageDocs) {
     const regularVideoMarkup = message.mediaType === "video" && (message.mediaURL || message.mediaChunkCount)
       ? `<video class="message-video" controls playsinline preload="metadata"${message.mediaURL ? ` src="${escapeHTML(message.mediaURL)}"` : ` data-firestore-media data-media-chat-id="${escapeHTML(activeChat)}" data-media-collection="${mediaCollection}" data-media-parent-id="${escapeHTML(mediaParentId)}" data-media-message-id="${escapeHTML(item.id)}" data-media-kind="media" data-media-mime="${escapeHTML(message.mediaMimeType || "video/mp4")}" data-media-chunk-count="${message.mediaChunkCount}"`} aria-label="Видео из чата"></video>`
       : "";
+    const fileMarkup = message.mediaType === "file" && message.mediaChunkCount
+      ? `<button class="message-file-download" type="button" data-download-file data-media-chat-id="${escapeHTML(activeChat)}" data-media-collection="${mediaCollection}" data-media-parent-id="${escapeHTML(mediaParentId)}" data-media-message-id="${escapeHTML(item.id)}" data-media-kind="media" data-media-mime="${escapeHTML(message.mediaMimeType || "application/octet-stream")}" data-media-chunk-count="${message.mediaChunkCount}" data-file-name="${escapeHTML(message.fileName || "azerta-file")}"><span class="message-file-icon">↧</span><span class="message-file-name">${escapeHTML(message.fileName || "Файл")}</span><span class="message-file-action">Скачать</span></button>`
+      : "";
     const body = message.deleted
       ? `<span class="deleted-message">Сообщение удалено</span>`
       : message.messageKind === "sticker"
         ? `<span class="sticker-message" aria-label="Стикер">${escapeHTML(message.text)}</span>`
       : message.messageKind === "gift"
         ? giftMessageMarkup(message)
-      : `${message.text ? `<p>${linkifyMessageText(message.text)}</p>` : ""}${imageMarkup}${audioMarkup}${videoMarkup}${regularVideoMarkup}`;
+      : `${message.text ? `<p>${linkifyMessageText(message.text)}</p>` : ""}${imageMarkup}${audioMarkup}${videoMarkup}${regularVideoMarkup}${fileMarkup}`;
     const receipt = mine ? `<span class="receipt${(message.readBy || []).length > 1 ? " seen" : ""}" title="${(message.readBy || []).length > 1 ? "Просмотрено" : "Отправлено"}">${(message.readBy || []).length > 1 ? "✓✓" : "✓"}</span>` : "";
     const replyAction = !activeChannel || canPostActiveChannel()
       ? `<button type="button" data-reply-text="${escapeHTML(message.text)}" data-reply-name="${escapeHTML(message.senderName || "Пользователь")}" title="Ответить цитатой" aria-label="Ответить цитатой">↩</button>`
@@ -2708,6 +2713,23 @@ function renderMessages(messageDocs) {
   messagesElement.querySelectorAll("[data-image-url]").forEach((button) => button.addEventListener("click", () => showImage(button.dataset.imageUrl)));
   messagesElement.querySelectorAll("[data-firestore-image]").forEach((button) => button.addEventListener("click", () => {
     loadFirestoreMedia(button).then(showImage).catch((error) => showToast(`Не удалось открыть изображение: ${friendlyAuthError(error)}`, "error"));
+  }));
+  messagesElement.querySelectorAll("[data-download-file]").forEach((button) => button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      const url = await loadFirestoreMedia(button);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = button.dataset.fileName || "azerta-file";
+      document.body.append(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      console.error("Не удалось скачать файл из Firestore.", error);
+      showToast(`Не удалось скачать файл: ${friendlyAuthError(error)}`, "error");
+    } finally {
+      button.disabled = false;
+    }
   }));
   messagesElement.querySelectorAll(".video-circle-toggle").forEach((button) => {
     const video = button.parentElement.querySelector(".video-circle");
@@ -3028,6 +3050,7 @@ async function saveMessage({
   duration = 0,
   assetBlob = null,
   assetKind = "",
+  fileName = "",
   senderId = currentUser.uid,
   senderName = currentProfile.name,
   onProgress = () => {}
@@ -3059,6 +3082,7 @@ async function saveMessage({
       mediaURL,
       mediaType,
       messageKind,
+      fileName: mediaType === "file" ? fileName.slice(0, 180) : "",
       circleTheme: mediaType === "video-circle" ? circleTheme : "",
       imageChunkCount: isImage ? assetChunks.length : 0,
       imageMimeType: isImage ? assetBlob.type || "image/jpeg" : "",
@@ -3072,12 +3096,13 @@ async function saveMessage({
       deleted: false
     };
     const lastMessage = {
-        text: text || "",
-        imageURL: imageURL || (isImage ? "firestore-media" : ""),
-        mediaType,
-        messageKind,
-        senderId,
-        senderName
+      text: text || "",
+      imageURL: imageURL || (isImage ? "firestore-media" : ""),
+      mediaType,
+      messageKind,
+      fileName: mediaType === "file" ? fileName.slice(0, 180) : "",
+      senderId,
+      senderName
     };
     const updateChat = (batch) => {
       if (isChannel) {
@@ -3137,6 +3162,7 @@ async function saveMessage({
           text: "",
           imageURL: "",
           mediaURL: "",
+          fileName: "",
           imageChunkCount: 0,
           imageMimeType: "",
           mediaChunkCount: 0,
@@ -3176,6 +3202,7 @@ async function deleteMessage(messageId, forEveryone) {
         text: "",
         imageURL: "",
         mediaURL: "",
+        fileName: "",
         imageChunkCount: 0,
         imageMimeType: "",
         mediaChunkCount: 0,
@@ -3233,6 +3260,23 @@ function uploadImage(file) {
     return;
   }
   uploadChatMedia(file, { imageURL: true, fileName: file.name });
+}
+
+function uploadDocumentFile(file) {
+  if (!file) return;
+  if (!file.size) {
+    showToast("Выбран пустой файл.", "error");
+    return;
+  }
+  if (file.size > 25 * 1024 * 1024) {
+    showToast("Файл должен быть не больше 25 МБ.", "error");
+    return;
+  }
+  if (!activeChat || (activeChannel && !canPostActiveChannel())) {
+    showToast("Сначала откройте чат, где можно отправлять файлы.", "error");
+    return;
+  }
+  uploadChatMedia(file, { mediaType: "file", fileName: file.name || "azerta-file" });
 }
 
 async function uploadVideo(file) {
@@ -3297,13 +3341,16 @@ async function uploadChatMedia(blob, { imageURL = false, mediaType = "", duratio
   uploadStatus.classList.remove("hidden");
   uploadStatus.querySelector("span").textContent = imageURL
     ? `Сохранение ${fileName}`
-    : mediaType === "video" ? `Сохранение ${fileName || "видео"}` : "Сохранение записи";
+    : mediaType === "video" || mediaType === "file"
+      ? `Сохранение ${fileName || (mediaType === "file" ? "файла" : "видео")}`
+      : "Сохранение записи";
   progressBar.style.width = "0%";
   progressText.textContent = "0%";
   await saveMessage({
     assetBlob: blob,
     assetKind: imageURL ? "image" : mediaType,
     mediaType: imageURL ? "" : mediaType,
+    fileName,
     circleTheme,
     duration,
     onProgress(percent) {
@@ -3312,7 +3359,7 @@ async function uploadChatMedia(blob, { imageURL = false, mediaType = "", duratio
     }
   });
   uploadStatus.classList.add("hidden");
-  if (imageURL || mediaType === "video") imageInput.value = "";
+  if (imageURL || mediaType === "video" || mediaType === "file") imageInput.value = "";
 }
 
 function startMediaRecording(kind) {
@@ -4014,8 +4061,10 @@ function setupEvents() {
   messageInput.addEventListener("blur", clearTyping);
   imageInput.addEventListener("change", () => {
     const file = imageInput.files?.[0];
-    if (file?.type.startsWith("video/")) uploadVideo(file);
-    else uploadImage(file);
+    if (!file) return;
+    if (file.type.startsWith("video/")) uploadVideo(file);
+    else if (file.type.startsWith("image/")) uploadImage(file);
+    else uploadDocumentFile(file);
   });
   $("#gifButton").addEventListener("click", () => $("#gifInput").click());
   $("#gifInput").addEventListener("change", () => {
