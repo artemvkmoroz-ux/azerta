@@ -16,8 +16,10 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  getDocs,
   getDoc,
   increment,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -78,6 +80,7 @@ let currentUser = null;
 let currentProfile = null;
 let activeChat = null;
 let activeChatData = null;
+let directorySearchRequest = 0;
 let appearanceWallpaperChatId = "";
 let activeChannel = false;
 let activeChannelId = "";
@@ -594,7 +597,7 @@ function updateAppearanceWallpaper() {
     $("#chatWallpaperImage").removeAttribute("src");
     wallpaper.classList.add("hidden");
   }
-  const canChange = Boolean(wallpaperChat && !["group", "bot"].includes(wallpaperChat.type));
+  const canChange = Boolean(wallpaperChat && !["group", "bot", "customBot"].includes(wallpaperChat.type));
   $("#wallpaperPickerLabel").classList.toggle("disabled", !canChange);
   $("#wallpaperImageInput").disabled = !canChange;
   $("#wallpaperContactSelect").disabled = !chatListData.some((chat) => chat.id === appearanceWallpaperChatId);
@@ -607,7 +610,7 @@ function updateAppearanceWallpaper() {
 
 async function populateWallpaperContacts() {
   const select = $("#wallpaperContactSelect");
-  const chats = chatListData.filter((chat) => chat.type !== "group" && chat.type !== "bot"
+  const chats = chatListData.filter((chat) => !["group", "bot", "customBot"].includes(chat.type)
     && chat.participants?.includes(currentUser.uid));
   const contacts = await Promise.all(chats.map(async (chat) => {
     const otherUid = chat.participants.find((uid) => uid !== currentUser.uid);
@@ -698,7 +701,7 @@ async function uploadAppearanceImage(file, kind) {
     return;
   }
   if (kind === "wallpaper" && !chatListData.some((chat) => chat.id === appearanceWallpaperChatId
-    && chat.type !== "group" && chat.type !== "bot")) {
+    && !["group", "bot", "customBot"].includes(chat.type))) {
     showAppearanceError("Выберите личный контакт для фона.");
     return;
   }
@@ -1209,7 +1212,7 @@ function listenForStars() {
 }
 
 function eligibleFirstChat() {
-  return chatListData.find((chat) => !["group", "bot"].includes(chat.type)
+  return chatListData.find((chat) => !["group", "bot", "customBot"].includes(chat.type)
     && Array.isArray(chat.participants)
     && chat.participants.length === 2
     && typeof chat.lastMessagesByUid?.[currentUser?.uid] === "string"
@@ -1267,7 +1270,7 @@ function renderStarGiftCatalog() {
 }
 
 function giftRecipient() {
-  if (!activeChat || activeChannel || activeChatData?.type === "group" || activeChatData?.type === "bot") return null;
+  if (!activeChat || activeChannel || ["group", "bot", "customBot"].includes(activeChatData?.type)) return null;
   const recipientId = activeChatData?.participants?.find((uid) => uid !== currentUser?.uid);
   if (!recipientId) return null;
   return { uid: recipientId, name: $("#chatHeaderName").textContent || activeChatData?.title || directoryCache.get(recipientId)?.name };
@@ -1901,7 +1904,7 @@ function listenForVerifiedUsers() {
     renderVerifiedAdminList();
     renderChatList();
     if (renderedMessageDocs.length) renderMessages(renderedMessageDocs);
-    if (activeChat && !activeChannel && activeChatData?.type !== "group" && activeChatData?.type !== "bot") {
+    if (activeChat && !activeChannel && !["group", "bot", "customBot"].includes(activeChatData?.type)) {
       const peerUid = activeChatData?.participants?.find((uid) => uid !== currentUser.uid);
       if (peerUid) setVerifiedName($("#chatHeaderName"), activeChatData.displayNames?.[currentUser.uid] || directoryCache.get(peerUid)?.name, peerUid);
     }
@@ -1987,7 +1990,9 @@ async function revokeVerifiedUser(uid) {
 async function renderChatList() {
   const version = ++renderChatsVersion;
   const rows = await Promise.all(chatListData.filter((chat) => chat.type !== "bot").map(async (chat) => {
-    if (chat.type === "bot") return { chat, person: { uid: "azerta-bot", name: "Azerta Бот", nickname: "azerta_bot" } };
+    if (chat.type === "customBot") {
+      return { chat, person: { uid: chat.botNickname, name: chat.title || "Бот Azerta", nickname: chat.botNickname } };
+    }
     if (chat.type === "group") return { chat, person: { uid: chat.id, name: chat.title || "Группа", nickname: `${chat.participants.length} участника` } };
     const otherId = chat.participants.find((uid) => uid !== currentUser.uid);
     const person = otherId ? await getDirectoryUser(otherId) : { name: "Чат" };
@@ -2000,9 +2005,9 @@ async function renderChatList() {
     const preview = messagePreview(chat.lastMessage);
     const unread = Number(chat.unread?.[currentUser.uid] || 0);
     const selected = activeChat === chat.id ? " selected" : "";
-    const typeClass = chat.type === "group" ? " group-chat-row" : "";
+    const typeClass = chat.type === "group" ? " group-chat-row" : chat.type === "customBot" ? " custom-bot-chat-row" : "";
     return `<button class="chat-row${selected}${typeClass}" type="button" data-chat-id="${escapeHTML(chat.id)}">
-      <span class="avatar chat-avatar">${avatarMarkup(person)}</span>
+      <span class="avatar chat-avatar">${chat.type === "customBot" ? `<span class="bot-avatar-mark">🤖</span>` : avatarMarkup(person)}</span>
       <span class="chat-row-copy"><span class="chat-row-top"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${premiumBadgeMarkup(person.uid)}${verifiedBadgeMarkup(person.uid)}</strong><time>${escapeHTML(timeLabel(chat.updatedAt))}</time></span>
       <span class="chat-row-bottom"><span>${escapeHTML(preview)}</span>${unread ? `<i class="unread-badge">${unread > 99 ? "99+" : unread}</i>` : ""}</span></span>
     </button>`;
@@ -2047,7 +2052,7 @@ function filterConversationList() {
 
 async function renderMobileContacts() {
   const version = ++mobileContactsRenderVersion;
-  const rows = await Promise.all(chatListData.filter((chat) => !["group", "bot"].includes(chat.type)).map(async (chat) => {
+  const rows = await Promise.all(chatListData.filter((chat) => !["group", "bot", "customBot"].includes(chat.type)).map(async (chat) => {
     const otherId = chat.participants.find((uid) => uid !== currentUser.uid);
     const person = otherId ? await getDirectoryUser(otherId) : { name: "Пользователь Azerta" };
     return { chat, person: { ...person, name: chat.displayNames?.[currentUser.uid] || person.name } };
@@ -2163,7 +2168,9 @@ function formatDuration(seconds = 0) {
 
 function resetContactDialog() {
   contactLookupRequest += 1;
+  directorySearchRequest += 1;
   $("#addContactForm").reset();
+  setDirectoryMode("people");
   contactError.textContent = "";
   contactError.classList.add("hidden");
   contactPreview.classList.add("hidden");
@@ -2171,6 +2178,10 @@ function resetContactDialog() {
   $("#contactDisplayName").required = false;
   $("#createContactChat").classList.add("hidden");
   $("#lookupContactButton").disabled = false;
+  $("#lookupContactButton").textContent = "Проверить ник";
+  $("#publicDirectorySearch").value = "";
+  $("#publicDirectoryResults").replaceChildren();
+  $("#publicDirectoryStatus").textContent = "Введите не менее двух символов для поиска.";
   contactLookupUser = null;
 }
 
@@ -2187,6 +2198,33 @@ function openPlusMenu() {
 function closeContactDialog() {
   addContactDialog.classList.add("hidden");
   resetContactDialog();
+}
+
+function setDirectoryMode(mode) {
+  const activeMode = ["people", "miniApps", "bots"].includes(mode) ? mode : "people";
+  contactLookupRequest += 1;
+  directorySearchRequest += 1;
+  document.querySelectorAll("[data-directory-mode]").forEach((button) => {
+    const active = button.dataset.directoryMode === activeMode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  $("#contactPeoplePanel").classList.toggle("hidden", activeMode !== "people");
+  $("#publicDirectoryPanel").classList.toggle("hidden", activeMode === "people");
+  contactNicknameInput.required = activeMode === "people";
+  $("#contactDisplayName").required = false;
+  contactError.classList.add("hidden");
+  contactLookupUser = null;
+  contactPreview.classList.add("hidden");
+  contactDisplayNameField.classList.add("hidden");
+  $("#createContactChat").classList.add("hidden");
+  $("#publicDirectorySearchLabel").textContent = activeMode === "bots" ? "Название или ник бота" : "Название мини-приложения";
+  $("#publicDirectorySearch").placeholder = activeMode === "bots" ? "Например, bot_pomoshnik" : "Начните вводить название";
+  $("#publicDirectoryResults").replaceChildren();
+  $("#publicDirectoryStatus").textContent = activeMode === "people"
+    ? ""
+    : "Введите не менее двух символов для поиска.";
+  if (activeMode !== "people") $("#publicDirectorySearch").focus();
 }
 
 async function lookupContact() {
@@ -2235,6 +2273,269 @@ async function lookupContact() {
       lookupButton.disabled = false;
       lookupButton.textContent = "Проверить ник";
     }
+  }
+}
+
+async function searchPublicDirectory() {
+  const requestId = ++directorySearchRequest;
+  const mode = document.querySelector("[data-directory-mode].active")?.dataset.directoryMode;
+  if (!["miniApps", "bots"].includes(mode)) return;
+  const term = $("#publicDirectorySearch").value.trim().replace(/^@/, "").toLocaleLowerCase("ru");
+  const status = $("#publicDirectoryStatus");
+  const results = $("#publicDirectoryResults");
+  results.replaceChildren();
+  if (term.length < 2) {
+    status.textContent = "Введите не менее двух символов для поиска.";
+    return;
+  }
+  status.textContent = "Ищем…";
+  const searches = mode === "bots"
+    ? [["bots", "nameLower"], ["bots", "nicknameLower"]]
+    : [["miniApps", "nameLower"]];
+  try {
+    const snapshots = await Promise.all(searches.map(([collectionName, field]) =>
+      getDocs(query(
+        collection(db, collectionName),
+        orderBy(field),
+        where(field, ">=", term),
+        where(field, "<=", `${term}\uf8ff`),
+        limit(12)
+      ))
+    ));
+    if (requestId !== directorySearchRequest) return;
+    const records = new Map();
+    snapshots.forEach((snapshot, index) => {
+      snapshot.docs.forEach((item) => records.set(`${searches[index][0]}/${item.id}`, {
+        id: item.id,
+        type: searches[index][0],
+        ...item.data()
+      }));
+    });
+    const matches = [...records.values()].sort((a, b) => a.nameLower.localeCompare(b.nameLower, "ru"));
+    status.textContent = matches.length
+      ? `Найдено: ${matches.length}. Нажмите, чтобы открыть.`
+      : "Ничего не найдено. Попробуйте другое начало названия или ника.";
+    results.innerHTML = matches.map((item) => {
+      const isBot = item.type === "bots";
+      const subtitle = isBot
+        ? `@${item.nickname} · бот`
+        : (() => {
+          try { return new URL(item.url).hostname; } catch { return "Мини-приложение"; }
+        })();
+      return `<button class="public-directory-result" type="button" data-directory-type="${item.type}" data-directory-id="${escapeHTML(item.id)}">
+        <span class="public-directory-mark">${isBot ? "🤖" : "⌘"}</span>
+        <span class="public-directory-copy"><strong>${escapeHTML(item.name || "Без названия")}</strong><small>${escapeHTML(subtitle)}</small></span>
+        <span class="public-directory-arrow">›</span>
+      </button>`;
+    }).join("");
+  } catch (error) {
+    console.error("Не удалось выполнить поиск мини-приложений и ботов.", error);
+    if (requestId !== directorySearchRequest) return;
+    status.textContent = error.code === "permission-denied"
+      ? "Поиск запрещён правилами Firestore. Опубликуйте актуальные firestore.rules."
+      : `Не удалось выполнить поиск: ${friendlyAuthError(error)}`;
+  }
+}
+
+function validateMiniAppURL(value) {
+  let url;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    throw new Error("Введите корректную ссылку, например https://example.com.");
+  }
+  if (url.protocol !== "https:" || !url.hostname || url.username || url.password) {
+    throw new Error("Разрешены только безопасные HTTPS-ссылки без логина и пароля.");
+  }
+  return url.href;
+}
+
+function openMiniAppRecord(record) {
+  let url;
+  try {
+    url = validateMiniAppURL(record.url || "");
+  } catch (error) {
+    showToast(error.message, "error");
+    return;
+  }
+  $("#miniAppViewerTitle").textContent = record.name || "Мини-приложение";
+  $("#openMiniAppExternal").href = url;
+  const frame = $("#miniAppFrame");
+  frame.onerror = () => $("#miniAppFrameNotice").classList.remove("hidden");
+  frame.src = url;
+  $("#miniAppViewerDialog").classList.remove("hidden");
+}
+
+function closeMiniAppViewer() {
+  $("#miniAppFrame").removeAttribute("src");
+  $("#miniAppFrame").onload = null;
+  $("#miniAppFrame").onerror = null;
+  $("#miniAppViewerDialog").classList.add("hidden");
+}
+
+async function openDirectoryEntry(type, id) {
+  if (!["miniApps", "bots"].includes(type) || !id) return;
+  try {
+    const snapshot = await getDoc(doc(db, type, id));
+    if (!snapshot.exists()) {
+      showToast("Эта запись уже удалена.", "error");
+      searchPublicDirectory();
+      return;
+    }
+    const record = { id: snapshot.id, ...snapshot.data() };
+    closeContactDialog();
+    if (type === "miniApps") openMiniAppRecord(record);
+    else await openCustomBotChat(record);
+  } catch (error) {
+    console.error("Не удалось открыть выбранную запись каталога.", error);
+    showToast(`Не удалось открыть: ${friendlyAuthError(error)}`, "error");
+  }
+}
+
+async function openMiniAppsSettings() {
+  $("#profileMenu").classList.add("hidden");
+  $("#miniAppCreateError").classList.add("hidden");
+  $("#customBotCreateError").classList.add("hidden");
+  $("#miniAppsSettingsDialog").classList.remove("hidden");
+  await loadOwnedDirectoryItems();
+}
+
+async function loadOwnedDirectoryItems() {
+  const list = $("#ownedDirectoryItems");
+  list.innerHTML = `<span class="setting-note">Загружаем ваши приложения и ботов…</span>`;
+  try {
+    const [apps, bots] = await Promise.all(["miniApps", "bots"].map((name) =>
+      getDocs(query(collection(db, name), where("ownerUid", "==", currentUser.uid)))
+    ));
+    const records = [
+      ...apps.docs.map((item) => ({ id: item.id, type: "miniApps", ...item.data() })),
+      ...bots.docs.map((item) => ({ id: item.id, type: "bots", ...item.data() }))
+    ].sort((a, b) => timestampMillis(b.createdAt) - timestampMillis(a.createdAt));
+    list.innerHTML = records.length
+      ? records.map((item) => `<div class="owned-directory-item">
+        <span>${item.type === "bots" ? "🤖" : "⌘"} ${escapeHTML(item.name || "Без названия")} <small>${item.type === "bots" ? `@${escapeHTML(item.nickname)}` : "мини-приложение"}</small></span>
+        <button type="button" data-delete-directory="${item.type}" data-directory-id="${escapeHTML(item.id)}">Удалить</button>
+      </div>`).join("")
+      : `<span class="setting-note">Вы пока ничего не создали.</span>`;
+  } catch (error) {
+    console.error("Не удалось загрузить созданные мини-приложения и ботов.", error);
+    list.innerHTML = `<span class="setting-note">Не удалось загрузить список: ${escapeHTML(friendlyAuthError(error))}</span>`;
+  }
+}
+
+async function createMiniApp(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const errorElement = $("#miniAppCreateError");
+  const button = $("#createMiniAppButton");
+  errorElement.classList.add("hidden");
+  const name = $("#miniAppNameInput").value.trim();
+  let url;
+  try {
+    if (!name || name.length > 50) throw new Error("Название должно содержать от 1 до 50 символов.");
+    url = validateMiniAppURL($("#miniAppUrlInput").value);
+  } catch (error) {
+    errorElement.textContent = error.message;
+    errorElement.classList.remove("hidden");
+    return;
+  }
+  button.disabled = true;
+  try {
+    await addDoc(collection(db, "miniApps"), {
+      ownerUid: currentUser.uid,
+      name,
+      nameLower: name.toLocaleLowerCase("ru"),
+      url,
+      createdAt: serverTimestamp()
+    });
+    form.reset();
+    showToast("Мини-приложение добавлено в поиск контактов.");
+    await loadOwnedDirectoryItems();
+  } catch (error) {
+    console.error("Не удалось создать мини-приложение.", error);
+    errorElement.textContent = `Не удалось создать мини-приложение: ${friendlyAuthError(error)}`;
+    errorElement.classList.remove("hidden");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function parseBotResponses(value) {
+  const lines = value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (!lines.length || lines.length > 20) throw new Error("Добавьте от 1 до 20 ответов.");
+  return lines.map((line) => {
+    const separator = line.indexOf("=>");
+    if (separator < 1) throw new Error(`В строке «${line.slice(0, 60)}» нет разделителя «=>».`);
+    const trigger = line.slice(0, separator).trim().toLocaleLowerCase("ru");
+    const reply = line.slice(separator + 2).trim();
+    if (!trigger || trigger.length > 60 || !reply || reply.length > 240) {
+      throw new Error("Ключевая фраза — до 60 символов, ответ — до 240.");
+    }
+    return { trigger, reply };
+  });
+}
+
+async function createCustomBot(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const errorElement = $("#customBotCreateError");
+  const button = $("#createCustomBotButton");
+  errorElement.classList.add("hidden");
+  const name = $("#customBotNameInput").value.trim();
+  const greeting = $("#customBotGreetingInput").value.trim();
+  let responses;
+  try {
+    if (!name || name.length > 50) throw new Error("Название должно содержать от 1 до 50 символов.");
+    if (!greeting || greeting.length > 500) throw new Error("Введите приветствие длиной до 500 символов.");
+    responses = parseBotResponses($("#customBotResponsesInput").value);
+  } catch (error) {
+    errorElement.textContent = error.message;
+    errorElement.classList.remove("hidden");
+    return;
+  }
+  button.disabled = true;
+  try {
+    const botRef = doc(collection(db, "bots"));
+    const slug = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24) || "assistant";
+    const nickname = `bot_${slug}_${botRef.id.slice(0, 7).toLowerCase()}`;
+    await setDoc(botRef, {
+      ownerUid: currentUser.uid,
+      name,
+      nameLower: name.toLocaleLowerCase("ru"),
+      nickname,
+      nicknameLower: nickname,
+      greeting,
+      responses,
+      createdAt: serverTimestamp()
+    });
+    form.reset();
+    showToast(`Бот создан. Его ник: @${nickname}`);
+    await loadOwnedDirectoryItems();
+  } catch (error) {
+    console.error("Не удалось создать бота.", error);
+    errorElement.textContent = `Не удалось создать бота: ${friendlyAuthError(error)}`;
+    errorElement.classList.remove("hidden");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteOwnedDirectoryEntry(type, id) {
+  if (!["miniApps", "bots"].includes(type) || !id) return;
+  try {
+    const snapshot = await getDoc(doc(db, type, id));
+    if (!snapshot.exists() || snapshot.data().ownerUid !== currentUser.uid) {
+      showToast("Можно удалять только свои записи.", "error");
+      return;
+    }
+    if (!window.confirm(`Удалить «${snapshot.data().name || "запись"}»?`)) return;
+    await deleteDoc(snapshot.ref);
+    showToast("Запись удалена из каталога.");
+    await loadOwnedDirectoryItems();
+  } catch (error) {
+    console.error("Не удалось удалить запись каталога.", error);
+    showToast(`Не удалось удалить: ${friendlyAuthError(error)}`, "error");
   }
 }
 
@@ -2324,13 +2625,18 @@ async function openChat(chatId) {
   chatUnsubscribe = onSnapshot(chatRef, async (snapshot) => {
     if (!snapshot.exists()) return;
     activeChatData = { id: snapshot.id, ...snapshot.data() };
-    if (activeChatData.type === "group" || activeChatData.type === "bot") {
-      const isBot = activeChatData.type === "bot";
-      $("#chatHeaderName").textContent = isBot ? "Azerta Бот" : activeChatData.title || "Группа";
+    if (["group", "bot", "customBot"].includes(activeChatData.type)) {
+      const isBot = activeChatData.type === "bot" || activeChatData.type === "customBot";
+      const chatTitle = activeChatData.type === "bot" ? "Azerta Бот" : activeChatData.title || "Группа";
+      $("#chatHeaderName").textContent = chatTitle;
       $("#chatHeaderAvatar").innerHTML = isBot
-        ? `<span class="channel-header-mark">✦</span>`
+        ? `<span class="channel-header-mark">${activeChatData.type === "customBot" ? "🤖" : "✦"}</span>`
         : `<span class="group-header-mark">${escapeHTML(initials(activeChatData.title || "Группа"))}</span>`;
-      $("#chatHeaderStatus").textContent = isBot ? "Помощник Azerta · /помощь" : `Групповой чат · ${activeChatData.participants.length} участников`;
+      $("#chatHeaderStatus").textContent = activeChatData.type === "bot"
+        ? "Помощник Azerta · /помощь"
+        : activeChatData.type === "customBot"
+          ? `Бот · @${activeChatData.botNickname}`
+          : `Групповой чат · ${activeChatData.participants.length} участников`;
       $("#chatHeaderActions").classList.add("hidden");
       clearChatVideoBanner();
       updateAppearanceWallpaper();
@@ -2611,6 +2917,59 @@ async function openBotChat() {
   } catch (error) {
     showToast(`Не удалось открыть бота: ${friendlyAuthError(error)}`, "error");
   }
+}
+
+async function openCustomBotChat(bot) {
+  if (!currentUser || !bot?.id || !String(bot.nickname || "").startsWith("bot_")) {
+    showToast("Карточка бота недействительна.", "error");
+    return;
+  }
+  const chatId = `${currentUser.uid}_bot_${bot.id}`;
+  const chatRef = doc(db, "chats", chatId);
+  try {
+    const snapshot = await getDoc(chatRef);
+    let chatData;
+    if (snapshot.exists()) {
+      chatData = { id: snapshot.id, ...snapshot.data() };
+    } else {
+      chatData = {
+        id: chatId,
+        type: "customBot",
+        title: bot.name,
+        botId: bot.id,
+        botNickname: bot.nickname,
+        botGreeting: bot.greeting,
+        botResponses: Array.isArray(bot.responses) ? bot.responses : [],
+        createdBy: currentUser.uid,
+        participants: [currentUser.uid],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        lastMessage: null,
+        unread: { [currentUser.uid]: 0 }
+      };
+      await setDoc(chatRef, chatData);
+    }
+    const cachedIndex = chatListData.findIndex((chat) => chat.id === chatId);
+    if (cachedIndex < 0) chatListData.unshift(chatData);
+    else chatListData[cachedIndex] = chatData;
+    await renderChatList();
+    await openChat(chatId);
+    if (!snapshot.exists()) {
+      await saveBotReply(chatId, bot.greeting, { nickname: bot.nickname, name: bot.name });
+    }
+  } catch (error) {
+    console.error("Не удалось открыть пользовательского бота.", error);
+    showToast(`Не удалось открыть бота: ${friendlyAuthError(error)}`, "error");
+  }
+}
+
+function getCustomBotReply(botChat, text) {
+  const normalizedText = text.trim().toLocaleLowerCase("ru");
+  const response = (botChat.botResponses || []).find((item) =>
+    typeof item.trigger === "string" && item.trigger.trim()
+      && normalizedText.includes(item.trigger.toLocaleLowerCase("ru"))
+  );
+  return response?.reply || botChat.botGreeting || "Автор пока не настроил ответ на эту фразу.";
 }
 
 function getBotReply(text) {
@@ -2989,24 +3348,29 @@ async function sendMessage(event) {
   }
   const text = messageInput.value.trim();
   if (!activeChat || !text) return;
-  const botChatId = activeChatData?.type === "bot" ? activeChat : "";
+  const botChat = ["bot", "customBot"].includes(activeChatData?.type) ? { ...activeChatData } : null;
   messageInput.value = "";
   resizeMessageInput();
-  await saveMessage({ text });
+  const saved = await saveMessage({ text });
   saveCurrentDraft();
   clearTyping();
-  if (saved && botChatId) {
-    const reply = getBotReply(text);
-    setTimeout(() => saveBotReply(botChatId, reply), 450);
+  if (saved && botChat) {
+    const reply = botChat.type === "customBot" ? getCustomBotReply(botChat, text) : getBotReply(text);
+    const identity = botChat.type === "customBot"
+      ? { nickname: botChat.botNickname, name: botChat.title }
+      : null;
+    setTimeout(() => saveBotReply(botChat.id, reply, identity), 450);
   }
 }
 
-async function saveBotReply(chatId, text) {
+async function saveBotReply(chatId, text, identity = null) {
   const parentRef = doc(db, "chats", chatId);
   const messageRef = doc(collection(parentRef, "messages"));
+  const senderId = identity?.nickname || "azerta-bot";
+  const senderName = identity?.name || "Azerta Бот";
   const message = {
-    senderId: "azerta-bot",
-    senderName: "Azerta Бот",
+    senderId,
+    senderName,
     text,
     imageURL: "",
     mediaURL: "",
@@ -3027,9 +3391,9 @@ async function saveBotReply(chatId, text) {
   const batch = writeBatch(db);
   batch.set(messageRef, message);
   batch.update(parentRef, {
-    lastMessage: { text, senderId: "azerta-bot", senderName: "Azerta Бот", mediaType: "", messageKind: "" },
+    lastMessage: { text, senderId, senderName, mediaType: "", messageKind: "" },
     lastMessageId: messageRef.id,
-    lastSenderId: "azerta-bot",
+    lastSenderId: senderId,
     updatedAt: serverTimestamp()
   });
   try {
@@ -3060,7 +3424,7 @@ async function saveMessage({
   const chatId = activeChat;
   const channelId = activeChannelId;
   const otherIds = isChannel ? [] : (activeChatData?.participants || []).filter((uid) => uid !== currentUser.uid);
-  const isBotChat = activeChatData?.type === "bot";
+  const isBotChat = ["bot", "customBot"].includes(activeChatData?.type);
   if (!isChannel && !otherIds.length && !isBotChat) return;
   const parentCollection = isChannel ? "channels" : "chats";
   const parentId = isChannel ? channelId : chatId;
@@ -3924,6 +4288,22 @@ function setupEvents() {
     if (event.target === event.currentTarget) event.currentTarget.classList.add("hidden");
   });
   $("#mobileAppearanceButton").addEventListener("click", openAppearanceDialog);
+  $("#mobileMiniAppsSettingsButton").addEventListener("click", openMiniAppsSettings);
+  $("#openMiniAppsSettingsButton").addEventListener("click", openMiniAppsSettings);
+  $("#closeMiniAppsSettings").addEventListener("click", () => $("#miniAppsSettingsDialog").classList.add("hidden"));
+  $("#miniAppsSettingsDialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.classList.add("hidden");
+  });
+  $("#miniAppCreateForm").addEventListener("submit", createMiniApp);
+  $("#customBotCreateForm").addEventListener("submit", createCustomBot);
+  $("#ownedDirectoryItems").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-delete-directory]");
+    if (button) deleteOwnedDirectoryEntry(button.dataset.deleteDirectory, button.dataset.directoryId);
+  });
+  $("#closeMiniAppViewer").addEventListener("click", closeMiniAppViewer);
+  $("#miniAppViewerDialog").addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) closeMiniAppViewer();
+  });
   $("#openStarsButton").addEventListener("click", openStarsDialog);
   $("#openChatGiftsButton").addEventListener("click", () => {
     $("#chatActionsMenu").classList.add("hidden");
@@ -3991,8 +4371,23 @@ function setupEvents() {
     if (event.target === addContactDialog) closeContactDialog();
   });
   $("#lookupContactButton").addEventListener("click", lookupContact);
+  document.querySelectorAll("[data-directory-mode]").forEach((button) => {
+    button.addEventListener("click", () => setDirectoryMode(button.dataset.directoryMode));
+  });
+  $("#publicDirectorySearchButton").addEventListener("click", searchPublicDirectory);
+  $("#publicDirectorySearch").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      searchPublicDirectory();
+    }
+  });
+  $("#publicDirectoryResults").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-directory-type]");
+    if (button) openDirectoryEntry(button.dataset.directoryType, button.dataset.directoryId);
+  });
   $("#addContactForm").addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (document.querySelector("[data-directory-mode].active")?.dataset.directoryMode !== "people") return;
     if (!contactLookupUser) return lookupContact();
     const alias = $("#contactDisplayName").value.trim();
     if (!alias) {
@@ -4042,6 +4437,8 @@ function setupEvents() {
       starsDialog.classList.add("hidden");
       $("#stickerPicker").classList.add("hidden");
       $("#storyViewer").classList.add("hidden");
+      $("#miniAppsSettingsDialog").classList.add("hidden");
+      if (!$("#miniAppViewerDialog").classList.contains("hidden")) closeMiniAppViewer();
       ["groupDialog", "channelDialog", "storyDialog", "plusMenuDialog", "channelDirectoryDialog"].forEach((id) => $(`#${id}`).classList.add("hidden"));
     }
   });
