@@ -299,7 +299,7 @@ function canManageVerifiedAccounts() {
 }
 
 function hasInfiniteStars() {
-  return ["moroz", "sashazima"].includes(normalizeNickname(currentProfile?.nickname || ""));
+  return ["moroz", "zima9773"].includes(normalizeNickname(currentProfile?.nickname || ""));
 }
 
 function premiumBadgeMarkup(uid) {
@@ -1990,6 +1990,23 @@ async function revokeVerifiedUser(uid) {
 async function renderChatList() {
   const version = ++renderChatsVersion;
   const rows = await Promise.all(chatListData.filter((chat) => chat.type !== "bot").map(async (chat) => {
+    if (chat.type === "miniApp") {
+      return { chat, person: { uid: chat.id, name: chat.title || "Мини-приложение", nickname: "Мини-приложение" } };
+    }
+    if (chat.type === "channelContact") {
+      const channel = chat.channelId === UPDATES_CHANNEL_ID
+        ? updatesChannelData
+        : channelListData.find((item) => item.id === chat.channelId);
+      return {
+        chat: {
+          ...chat,
+          title: channel?.title || chat.title || "Канал",
+          lastMessage: channel?.lastMessage || chat.lastMessage,
+          updatedAt: channel?.updatedAt || chat.updatedAt
+        },
+        person: { uid: chat.id, name: channel?.title || chat.title || "Канал", nickname: "Канал" }
+      };
+    }
     if (chat.type === "customBot") {
       return { chat, person: { uid: chat.botNickname, name: chat.title || "Бот Azerta", nickname: chat.botNickname } };
     }
@@ -2004,10 +2021,16 @@ async function renderChatList() {
   chatListElement.innerHTML = botRow + rows.map(({ chat, person }) => {
     const preview = messagePreview(chat.lastMessage);
     const unread = Number(chat.unread?.[currentUser.uid] || 0);
-    const selected = activeChat === chat.id ? " selected" : "";
-    const typeClass = chat.type === "group" ? " group-chat-row" : chat.type === "customBot" ? " custom-bot-chat-row" : "";
+    const selected = activeChat === chat.id
+      || (chat.type === "channelContact" && activeChannel && activeChannelId === chat.channelId)
+      ? " selected"
+      : "";
+    const typeClass = chat.type === "group" ? " group-chat-row"
+      : chat.type === "customBot" ? " custom-bot-chat-row"
+        : ["miniApp", "channelContact"].includes(chat.type) ? ` ${chat.type}-chat-row` : "";
+    const contactIcon = chat.type === "miniApp" ? "⌘" : chat.type === "channelContact" ? "▤" : "";
     return `<button class="chat-row${selected}${typeClass}" type="button" data-chat-id="${escapeHTML(chat.id)}">
-      <span class="avatar chat-avatar">${chat.type === "customBot" ? `<span class="bot-avatar-mark">🤖</span>` : avatarMarkup(person)}</span>
+      <span class="avatar chat-avatar">${chat.type === "customBot" ? `<span class="bot-avatar-mark">🤖</span>` : contactIcon ? `<span class="saved-contact-mark">${contactIcon}</span>` : avatarMarkup(person)}</span>
       <span class="chat-row-copy"><span class="chat-row-top"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${premiumBadgeMarkup(person.uid)}${verifiedBadgeMarkup(person.uid)}</strong><time>${escapeHTML(timeLabel(chat.updatedAt))}</time></span>
       <span class="chat-row-bottom"><span>${escapeHTML(preview)}</span>${unread ? `<i class="unread-badge">${unread > 99 ? "99+" : unread}</i>` : ""}</span></span>
     </button>`;
@@ -2053,16 +2076,40 @@ function filterConversationList() {
 async function renderMobileContacts() {
   const version = ++mobileContactsRenderVersion;
   const rows = await Promise.all(chatListData.filter((chat) => !["group", "bot", "customBot"].includes(chat.type)).map(async (chat) => {
+    if (chat.type === "miniApp") {
+      return {
+        chat,
+        person: { uid: chat.id, name: chat.title || "Мини-приложение", nickname: "" },
+        subtitle: "Мини-приложение"
+      };
+    }
+    if (chat.type === "channelContact") {
+      const channel = chat.channelId === UPDATES_CHANNEL_ID
+        ? updatesChannelData
+        : channelListData.find((item) => item.id === chat.channelId);
+      return {
+        chat,
+        person: { uid: chat.id, name: channel?.title || chat.title || "Канал", nickname: "" },
+        subtitle: "Канал"
+      };
+    }
     const otherId = chat.participants.find((uid) => uid !== currentUser.uid);
     const person = otherId ? await getDirectoryUser(otherId) : { name: "Пользователь Azerta" };
-    return { chat, person: { ...person, name: chat.displayNames?.[currentUser.uid] || person.name } };
+    return {
+      chat,
+      person: { ...person, name: chat.displayNames?.[currentUser.uid] || person.name },
+      subtitle: `@${person.nickname || ""}`
+    };
   }));
   if (version !== mobileContactsRenderVersion) return;
-  mobileContactsList.innerHTML = rows.map(({ chat, person }) => `<button class="mobile-contact-row" type="button" data-contact-chat-id="${escapeHTML(chat.id)}">
-    <span class="avatar chat-avatar">${avatarMarkup(person)}</span>
-    <span class="mobile-action-copy"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${premiumBadgeMarkup(person.uid)}${verifiedBadgeMarkup(person.uid)}</strong><small>@${escapeHTML(person.nickname || "")}</small></span>
+  mobileContactsList.innerHTML = rows.map(({ chat, person, subtitle }) => {
+    const contactIcon = chat.type === "miniApp" ? "⌘" : chat.type === "channelContact" ? "▤" : "";
+    return `<button class="mobile-contact-row" type="button" data-contact-chat-id="${escapeHTML(chat.id)}">
+    <span class="avatar chat-avatar">${contactIcon ? `<span class="saved-contact-mark">${contactIcon}</span>` : avatarMarkup(person)}</span>
+    <span class="mobile-action-copy"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${premiumBadgeMarkup(person.uid)}${verifiedBadgeMarkup(person.uid)}</strong><small>${escapeHTML(subtitle)}</small></span>
     <span class="mobile-setting-chevron">›</span>
-  </button>`).join("");
+  </button>`;
+  }).join("");
   mobileContactsList.querySelectorAll("[data-contact-chat-id]").forEach((row) => {
     row.addEventListener("click", () => openChat(row.dataset.contactChatId));
   });
@@ -2313,19 +2360,23 @@ async function searchPublicDirectory() {
     });
     const matches = [...records.values()].sort((a, b) => a.nameLower.localeCompare(b.nameLower, "ru"));
     status.textContent = matches.length
-      ? `Найдено: ${matches.length}. Нажмите, чтобы открыть.`
+      ? `Найдено: ${matches.length}. Добавьте мини-приложение в контакты или откройте бота.`
       : "Ничего не найдено. Попробуйте другое начало названия или ника.";
     results.innerHTML = matches.map((item) => {
       const isBot = item.type === "bots";
+      const alreadyAdded = isBot
+        ? chatListData.some((chat) => chat.type === "customBot" && chat.botId === item.id)
+        : chatListData.some((chat) => chat.type === "miniApp" && chat.miniAppId === item.id);
       const subtitle = isBot
         ? `@${item.nickname} · бот`
         : (() => {
           try { return new URL(item.url).hostname; } catch { return "Мини-приложение"; }
         })();
+      const action = isBot ? "Открыть" : alreadyAdded ? "Запустить" : "Добавить";
       return `<button class="public-directory-result" type="button" data-directory-type="${item.type}" data-directory-id="${escapeHTML(item.id)}">
         <span class="public-directory-mark">${isBot ? "🤖" : "⌘"}</span>
         <span class="public-directory-copy"><strong>${escapeHTML(item.name || "Без названия")}</strong><small>${escapeHTML(subtitle)}</small></span>
-        <span class="public-directory-arrow">›</span>
+        <span class="public-directory-arrow">${action} ›</span>
       </button>`;
     }).join("");
   } catch (error) {
@@ -2373,6 +2424,36 @@ function closeMiniAppViewer() {
   $("#miniAppViewerDialog").classList.add("hidden");
 }
 
+async function addMiniAppContact(app) {
+  const chatId = `${currentUser.uid}_miniapp_${app.id}`;
+  const chatRef = doc(db, "chats", chatId);
+  let alreadyAdded = false;
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(chatRef);
+    if (snapshot.exists()) {
+      const saved = snapshot.data();
+      if (saved.type !== "miniApp" || saved.miniAppId !== app.id
+        || !saved.participants?.includes(currentUser.uid)) {
+        throw new Error("Не удалось проверить сохранённый контакт мини-приложения.");
+      }
+      alreadyAdded = true;
+      return;
+    }
+    transaction.set(chatRef, {
+      type: "miniApp",
+      title: app.name,
+      miniAppId: app.id,
+      url: app.url,
+      createdBy: currentUser.uid,
+      participants: [currentUser.uid],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      lastMessage: null
+    });
+  });
+  return alreadyAdded;
+}
+
 async function openDirectoryEntry(type, id) {
   if (!["miniApps", "bots"].includes(type) || !id) return;
   try {
@@ -2384,8 +2465,12 @@ async function openDirectoryEntry(type, id) {
     }
     const record = { id: snapshot.id, ...snapshot.data() };
     closeContactDialog();
-    if (type === "miniApps") openMiniAppRecord(record);
-    else await openCustomBotChat(record);
+    if (type === "miniApps") {
+      if (await addMiniAppContact(record)) openMiniAppRecord(record);
+      else showToast("Мини-приложение добавлено в контакты. Откройте его из списка чатов.");
+    } else {
+      await openCustomBotChat(record);
+    }
   } catch (error) {
     console.error("Не удалось открыть выбранную запись каталога.", error);
     showToast(`Не удалось открыть: ${friendlyAuthError(error)}`, "error");
@@ -2602,6 +2687,20 @@ async function startChat(otherUid, displayName) {
 }
 
 async function openChat(chatId) {
+  const selectedChat = chatListData.find((chat) => chat.id === chatId);
+  if (selectedChat?.type === "miniApp") {
+    saveCurrentDraft();
+    openMiniAppRecord({
+      id: selectedChat.miniAppId,
+      name: selectedChat.title,
+      url: selectedChat.url
+    });
+    return;
+  }
+  if (selectedChat?.type === "channelContact") {
+    openChannel(selectedChat.channelId);
+    return;
+  }
   saveCurrentDraft();
   stopChatListeners();
   activeChannel = false;
@@ -2749,6 +2848,35 @@ function openChannelDirectory() {
   $("#channelDirectoryDialog").classList.remove("hidden");
 }
 
+async function addChannelContact(channel) {
+  const chatId = `${currentUser.uid}_channel_${channel.id}`;
+  const chatRef = doc(db, "chats", chatId);
+  let alreadyAdded = false;
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(chatRef);
+    if (snapshot.exists()) {
+      const saved = snapshot.data();
+      if (saved.type !== "channelContact" || saved.channelId !== channel.id
+        || !saved.participants?.includes(currentUser.uid)) {
+        throw new Error("Не удалось проверить сохранённый контакт канала.");
+      }
+      alreadyAdded = true;
+      return;
+    }
+    transaction.set(chatRef, {
+      type: "channelContact",
+      title: channel.title || "Канал",
+      channelId: channel.id,
+      createdBy: currentUser.uid,
+      participants: [currentUser.uid],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      lastMessage: null
+    });
+  });
+  return alreadyAdded;
+}
+
 function openChannel(channelId) {
   saveCurrentDraft();
   stopChatListeners();
@@ -2762,6 +2890,12 @@ function openChannel(channelId) {
     showToast("Канал не найден.", "error");
     return;
   }
+  addChannelContact(channel).then((alreadyAdded) => {
+    if (!alreadyAdded) showToast("Канал добавлен в контакты и список чатов.");
+  }).catch((error) => {
+    console.error("Не удалось добавить канал в контакты.", error);
+    showToast(`Канал открыт, но не удалось сохранить контакт: ${friendlyAuthError(error)}`, "error");
+  });
   activeChannelData = channel;
   activeChatData = channel;
   restoreDraft(channelId);
@@ -2802,7 +2936,7 @@ function openChannel(channelId) {
 
 function canPostUpdatesChannel() {
   const nickname = normalizeNickname(currentProfile?.nickname || "");
-  return nickname === "moroz" || nickname === "sashazima";
+  return nickname === "moroz" || nickname === "zima9773";
 }
 
 function canPostActiveChannel() {
@@ -2996,7 +3130,7 @@ function setComposerReadOnly(readOnly) {
   const composer = $("#messageForm");
   const notice = $("#channelWriteNotice");
   if (activeChannelId === UPDATES_CHANNEL_ID) {
-    notice.textContent = "Публиковать в канале могут только moroz и SASHAZIMA.";
+    notice.textContent = "Публиковать в канале могут только moroz и zima9773.";
   } else {
     notice.textContent = "Публиковать в этом канале может только его владелец.";
   }
