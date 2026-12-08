@@ -161,7 +161,17 @@ const STAR_GIFTS = [
   { id: "rocket", emoji: "🚀", name: "Ракета", price: 50 },
   { id: "trophy", emoji: "🏆", name: "Кубок", price: 100 },
   { id: "ring", emoji: "💍", name: "Кольцо", price: 100 },
-  { id: "diamond", emoji: "💎", name: "Бриллиант", price: 100 }
+  { id: "diamond", emoji: "💎", name: "Бриллиант", price: 100 },
+  { id: "aurora", emoji: "💫", name: "Аврора Azerta", price: 20 },
+  { id: "moon_lantern", emoji: "🏮", name: "Лунный фонарь", price: 30 },
+  { id: "nebula", emoji: "🪐", name: "Далёкая туманность", price: 40 },
+  { id: "sunrise", emoji: "🌅", name: "Тёплый рассвет", price: 40 },
+  { id: "cloud_tea", emoji: "☁️", name: "Облачный чай", price: 60 },
+  { id: "crystal_garden", emoji: "🪴", name: "Кристальный сад", price: 80 },
+  { id: "comet", emoji: "☄️", name: "Комета желаний", price: 120 },
+  { id: "star_compass", emoji: "🧭", name: "Компас созвездий", price: 150 },
+  { id: "night_sky", emoji: "🌌", name: "Ночное сияние", price: 200 },
+  { id: "aurora_crown", emoji: "👑", name: "Корона Авроры", price: 300 }
 ];
 const PREMIUM_PRICE = 500;
 const DAILY_REWARD_COOLDOWN_MS = 20 * 60 * 60 * 1000;
@@ -171,7 +181,9 @@ let appearancePreferences = { gradient: false, blur: 0, spectrum: false };
 let starsWallet = null;
 let starsWalletUnsubscribe = null;
 let receivedGiftsUnsubscribe = null;
+let soldGiftsUnsubscribe = null;
 let receivedGiftDocs = [];
+let soldGiftIds = new Set();
 const premiumWalletCache = new Map();
 
 function normalizeNickname(value) {
@@ -1186,6 +1198,7 @@ async function ensureStarsWallet() {
 function listenForStars() {
   starsWalletUnsubscribe?.();
   receivedGiftsUnsubscribe?.();
+  soldGiftsUnsubscribe?.();
   starsWalletUnsubscribe = onSnapshot(doc(db, "starWallets", currentUser.uid), (snapshot) => {
     if (!snapshot.exists()) return;
     starsWallet = snapshot.data();
@@ -1207,6 +1220,17 @@ function listenForStars() {
     (error) => {
       console.error("Не удалось загрузить полученные подарки.", error);
       showToast(`Не удалось загрузить подарки: ${friendlyAuthError(error)}`, "error");
+    }
+  );
+  soldGiftsUnsubscribe = onSnapshot(
+    query(collection(db, "starGiftSales"), where("sellerId", "==", currentUser.uid)),
+    (snapshot) => {
+      soldGiftIds = new Set(snapshot.docs.map((saleDoc) => saleDoc.id));
+      renderReceivedGifts();
+    },
+    (error) => {
+      console.error("Не удалось загрузить проданные подарки.", error);
+      showToast(`Не удалось обновить статусы подарков: ${friendlyAuthError(error)}`, "error");
     }
   );
 }
@@ -1284,11 +1308,81 @@ function renderReceivedGifts() {
     target.innerHTML = '<span class="setting-note">Пока подарков нет.</span>';
     return;
   }
-  target.innerHTML = sorted.slice(0, 12).map((gift) => {
+  target.innerHTML = sorted.map((gift) => {
     const item = STAR_GIFTS.find((candidate) => candidate.id === gift.itemId);
     if (!item) return "";
-    return `<article class="received-gift-row"><span>${item.emoji}</span><div><strong>${escapeHTML(item.name)}</strong><small>От ${escapeHTML(gift.senderName || "пользователя Azerta")} · ⭐ ${item.price}</small></div></article>`;
+    const sold = soldGiftIds.has(gift.id);
+    const resaleValue = Math.floor(item.price / 2);
+    return `<article class="received-gift-row">
+      <span class="received-gift-emoji">${item.emoji}</span>
+      <div><strong>${escapeHTML(item.name)}</strong><small>От ${escapeHTML(gift.senderName || "пользователя Azerta")} · цена ⭐ ${item.price}</small></div>
+      ${sold
+        ? '<span class="gift-sold-label">Продано</span>'
+        : `<button type="button" class="gift-sell-button" data-sell-star-gift="${escapeHTML(gift.id)}" aria-label="Продать ${escapeHTML(item.name)} за ${resaleValue} звёзд">Продать · +${resaleValue} ⭐</button>`}
+    </article>`;
   }).join("");
+}
+
+async function sellStarGift(giftId) {
+  const gift = receivedGiftDocs.find((item) => item.id === giftId);
+  const item = STAR_GIFTS.find((candidate) => candidate.id === gift?.itemId);
+  if (!gift || !item || !currentUser || soldGiftIds.has(giftId)) {
+    showStarsError("Этот подарок уже продан или недоступен.");
+    return;
+  }
+  const resaleValue = Math.floor(item.price / 2);
+  if (resaleValue < 1) {
+    showStarsError("Стоимость этого подарка слишком мала для продажи.");
+    return;
+  }
+  const walletRef = doc(db, "starWallets", currentUser.uid);
+  const giftRef = doc(db, "starGifts", giftId);
+  const saleRef = doc(db, "starGiftSales", giftId);
+  const operationRef = doc(collection(db, "starOperations"));
+  try {
+    await runTransaction(db, async (transaction) => {
+      const [walletSnapshot, giftSnapshot, saleSnapshot] = await Promise.all([
+        transaction.get(walletRef),
+        transaction.get(giftRef),
+        transaction.get(saleRef)
+      ]);
+      if (!walletSnapshot.exists() || !giftSnapshot.exists()) {
+        throw new Error("Не удалось загрузить баланс или подарок.");
+      }
+      if (saleSnapshot.exists()) throw new Error("Этот подарок уже продан.");
+      const savedGift = giftSnapshot.data();
+      if (savedGift.recipientId !== currentUser.uid || savedGift.itemId !== item.id) {
+        throw new Error("Этот подарок вам не принадлежит.");
+      }
+      const wallet = walletSnapshot.data();
+      const sale = {
+        sellerId: currentUser.uid,
+        giftId,
+        itemId: item.id,
+        amount: resaleValue,
+        operationId: operationRef.id,
+        createdAt: serverTimestamp()
+      };
+      transaction.set(operationRef, {
+        senderId: currentUser.uid,
+        type: "gift_sale",
+        giftId,
+        itemId: item.id,
+        amount: resaleValue,
+        createdAt: serverTimestamp()
+      });
+      transaction.set(saleRef, sale);
+      transaction.update(walletRef, {
+        balance: hasInfiniteStars() ? wallet.balance : wallet.balance + resaleValue,
+        lastOperationId: operationRef.id,
+        updatedAt: serverTimestamp()
+      });
+    });
+    showToast(`Подарок продан: +${resaleValue} ⭐.`);
+  } catch (error) {
+    console.error("Не удалось продать подарок.", error);
+    showStarsError(`Не удалось продать подарок: ${error.message || friendlyAuthError(error)}`);
+  }
 }
 
 function renderStarsDialog() {
@@ -1602,6 +1696,7 @@ function stopAppListeners() {
   stopChatListeners();
   starsWalletUnsubscribe?.();
   receivedGiftsUnsubscribe?.();
+  soldGiftsUnsubscribe?.();
   chatListUnsubscribe?.();
   callListUnsubscribe?.();
   channelListUnsubscribe?.();
@@ -1615,8 +1710,10 @@ function stopAppListeners() {
   verifiedUsersUnsubscribe = null;
   starsWalletUnsubscribe = null;
   receivedGiftsUnsubscribe = null;
+  soldGiftsUnsubscribe = null;
   starsWallet = null;
   receivedGiftDocs = [];
+  soldGiftIds.clear();
   premiumWalletCache.clear();
   document.body.classList.remove("premium-active");
   verifiedUsers.clear();
@@ -4453,6 +4550,15 @@ function setupEvents() {
     const button = event.target.closest("[data-send-star-gift]");
     if (button) sendStarGift(button.dataset.sendStarGift);
   });
+  $("#receivedGiftsList").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-sell-star-gift]");
+    if (!button) return;
+    const giftId = button.dataset.sellStarGift;
+    button.disabled = true;
+    sellStarGift(giftId).finally(() => {
+      if (button.isConnected && !soldGiftIds.has(giftId)) button.disabled = false;
+    });
+  });
   starsDialog.addEventListener("click", (event) => {
     if (event.target === starsDialog) starsDialog.classList.add("hidden");
   });
@@ -4712,3 +4818,217 @@ onAuthStateChanged(auth, async (user) => {
     setAuthMode("signin");
   }
 });
+
+/* ===== Новогодняя тема: снег, гирлянда, ёлочки на экране входа ===== */
+(() => {
+  "use strict";
+
+  const KEY = "azerta-newyear";
+  const root = document.documentElement;
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const COLORS = ["#ff5a66", "#ffd166", "#45d9a0", "#6cb6ff"];
+
+  // ?ny=off / ?ny=on запоминается в браузере
+  try {
+    const q = new URLSearchParams(location.search).get("ny");
+    if (q === "on" || q === "off") localStorage.setItem(KEY, q);
+  } catch { /* хранилище недоступно — тема просто остаётся включённой */ }
+
+  const isEnabled = () => {
+    try { return localStorage.getItem(KEY) !== "off"; } catch { return true; }
+  };
+
+  let garland = null;
+  let trees = null;
+  let canvas = null;
+  let ctx = null;
+  let flakes = [];
+  let raf = 0;
+  let last = 0;
+  let w = 0;
+  let h = 0;
+  let resizeTimer = 0;
+
+  /* ---------- Гирлянда ---------- */
+  function buildGarland() {
+    if (!garland) {
+      garland = document.createElement("div");
+      garland.className = "ny-garland";
+      garland.setAttribute("aria-hidden", "true");
+      document.body.append(garland);
+    }
+    const width = innerWidth;
+    const seg = width < 700 ? 66 : 92;
+    const sag = 9;
+    const ctrl = 2 + 2 * sag;
+    const count = Math.ceil(width / seg);
+    let wire = "";
+    let bulbs = "";
+    for (let i = 0; i < count; i++) {
+      const x0 = i * seg;
+      const x1 = x0 + seg;
+      const cx = x0 + seg / 2;
+      wire += `M${x0} 2Q${cx} ${ctrl} ${x1} 2`;
+      [0.25, 0.75].forEach((t, j) => {
+        const u = 1 - t;
+        const x = u * u * x0 + 2 * u * t * cx + t * t * x1;
+        const y = u * u * 2 + 2 * u * t * ctrl + t * t * 2;
+        const n = i * 2 + j;
+        bulbs += `<g class="ny-bulb" style="--c:${COLORS[n % COLORS.length]};animation-delay:${(-n * 0.37).toFixed(2)}s">` +
+          `<circle cx="${x.toFixed(1)}" cy="${(y + 5).toFixed(1)}" r="7"/>` +
+          `<rect x="${(x - 1.6).toFixed(1)}" y="${(y - 1).toFixed(1)}" width="3.2" height="3.2" rx=".8" fill="#454a5e"/>` +
+          `<ellipse cx="${x.toFixed(1)}" cy="${(y + 5).toFixed(1)}" rx="2.8" ry="3.8"/></g>`;
+      });
+    }
+    garland.innerHTML =
+      `<svg width="${width}" height="26" viewBox="0 0 ${width} 26" xmlns="http://www.w3.org/2000/svg">` +
+      `<path d="${wire}" fill="none" stroke="#5d647f" stroke-width="1.6" stroke-linecap="round"/>${bulbs}</svg>`;
+  }
+
+  /* ---------- Ёлочки на экране входа ---------- */
+  const tree = (x, y, s, star) =>
+    `<g transform="translate(${x} ${y}) scale(${s})">` +
+    `<rect x="26" y="78" width="8" height="12" fill="#3a2a22"/>` +
+    `<polygon points="30,4 52,36 8,36" fill="url(#nyTreeG)"/>` +
+    `<polygon points="30,22 56,58 4,58" fill="url(#nyTreeG)"/>` +
+    `<polygon points="30,40 60,82 0,82" fill="url(#nyTreeG)"/>` +
+    `<path d="M30 4l7 10-3-2-4 3-4-3-3 2z" fill="#eaf4ff" opacity=".9"/>` +
+    `<path d="M30 22l8 11-4-2-4 3-4-3-4 2z" fill="#eaf4ff" opacity=".8"/>` +
+    `<path d="M30 40l10 14-5-2-5 4-5-4-5 2z" fill="#eaf4ff" opacity=".7"/>` +
+    (star ? `<polygon class="ny-star" points="30,-6 32,-1 37,-1 33,2 35,7 30,4 25,7 27,2 23,-1 28,-1" fill="#ffd166"/>` : "") +
+    `</g>`;
+
+  function buildTrees() {
+    const host = document.querySelector(".auth-brand");
+    if (!host || trees) return;
+    trees = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    trees.setAttribute("class", "ny-trees");
+    trees.setAttribute("viewBox", "0 0 220 110");
+    trees.setAttribute("preserveAspectRatio", "xMaxYMax meet");
+    trees.setAttribute("aria-hidden", "true");
+    trees.innerHTML =
+      `<defs><linearGradient id="nyTreeG" x1="0" y1="0" x2="0" y2="1">` +
+      `<stop offset="0" stop-color="#1d6b57"/><stop offset="1" stop-color="#0d3029"/></linearGradient></defs>` +
+      tree(30, 52, 0.55, false) + tree(80, 34, 0.75, false) + tree(130, 8, 1, true) + tree(185, 50, 0.6, false) +
+      `<path d="M0 104Q55 96 110 103T220 101V110H0z" fill="#eaf4ff" opacity=".85"/>`;
+    host.append(trees);
+  }
+
+  /* ---------- Снег ---------- */
+  function makeFlake(anywhere) {
+    const r = 0.7 + Math.random() * 2.2;
+    return {
+      x: Math.random() * w,
+      y: anywhere ? Math.random() * h : -8,
+      r,
+      vy: 0.35 + r * 0.28 + Math.random() * 0.3,
+      vx: (Math.random() - 0.5) * 0.3,
+      ph: Math.random() * 6.283,
+      sw: 0.4 + Math.random() * 0.9,
+      a: 0.35 + (r / 2.9) * 0.5
+    };
+  }
+
+  function sizeSnow() {
+    if (!canvas) return;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    w = innerWidth;
+    h = innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const target = Math.max(28, Math.min(110, Math.round((w * h) / 15000)));
+    while (flakes.length < target) flakes.push(makeFlake(true));
+    flakes.length = Math.min(flakes.length, target);
+  }
+
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    if (t - last < 33) return; // ~30 кадров/с — хватает для снега и бережёт батарею
+    const dt = Math.min((t - last) / 16.7, 3);
+    last = t;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#fff";
+    for (const f of flakes) {
+      f.ph += 0.012 * dt;
+      f.y += f.vy * dt;
+      f.x += (f.vx + Math.sin(f.ph) * f.sw * 0.5) * dt;
+      if (f.y > h + 6) Object.assign(f, makeFlake(false));
+      if (f.x < -8) f.x = w + 8;
+      else if (f.x > w + 8) f.x = -8;
+      ctx.globalAlpha = f.a;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, 6.283);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function startSnow() {
+    if (motion.matches || document.hidden) return;
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      canvas.className = "ny-snow";
+      canvas.setAttribute("aria-hidden", "true");
+      document.body.append(canvas);
+      ctx = canvas.getContext("2d");
+      sizeSnow();
+    }
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+
+  function stopSnow() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+  }
+
+  /* ---------- Включение / выключение ---------- */
+  function enable() {
+    root.classList.add("ny");
+    buildGarland();
+    buildTrees();
+    startSnow();
+  }
+
+  function disable() {
+    root.classList.remove("ny");
+    stopSnow();
+    garland?.remove();
+    trees?.remove();
+    canvas?.remove();
+    garland = trees = canvas = ctx = null;
+    flakes = [];
+  }
+
+  function apply() {
+    if (isEnabled()) enable();
+    else disable();
+  }
+
+  addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!root.classList.contains("ny")) return;
+      buildGarland();
+      sizeSnow();
+    }, 150);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!root.classList.contains("ny")) return;
+    if (document.hidden) stopSnow();
+    else startSnow();
+  });
+  motion.addEventListener?.("change", () => {
+    if (!root.classList.contains("ny")) return;
+    if (motion.matches) stopSnow();
+    else startSnow();
+  });
+
+  window.AzertaNewYear = {
+    enable() { try { localStorage.setItem(KEY, "on"); } catch {} apply(); },
+    disable() { try { localStorage.setItem(KEY, "off"); } catch {} apply(); }
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply, { once: true });
+  else apply();
+})();
