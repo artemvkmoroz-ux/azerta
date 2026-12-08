@@ -472,7 +472,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   .mobile-panel-empty > span:last-of-type { max-width: 220px; font-size: 10px; line-height: 1.6; }
   .mobile-empty-icon { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent), transparent 78%); border-radius: 15px; color: var(--accent-bright); background: color-mix(in srgb, var(--accent), transparent 92%); font-size: 22px; }
   .mobile-empty-action { width: auto; min-width: 160px; margin-top: 11px; padding: 0 16px; }
-  .mobile-settings-panel { padding-bottom: 10px; }
+  .mobile-settings-panel { overflow-y: auto; padding-bottom: 10px; }
   .mobile-settings-profile { display: flex; align-items: center; gap: 14px; margin: 4px 20px 20px; padding: 16px; border: 1px solid var(--line); border-radius: 15px; background: rgba(255, 255, 255, .025); }
   .mobile-settings-profile .avatar-large { width: 54px; height: 54px; }
   .mobile-settings-profile > span:last-child { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
@@ -858,6 +858,52 @@ body { background: #000; }
 }
 
 .notification-setting-button { width: 100%; min-height: 42px; }
+.message-file-download { display: flex; width: min(320px, 70vw); min-height: 54px; align-items: center; gap: 10px; margin: 3px 0 5px; padding: 8px 11px; border: 1px solid rgba(255,255,255,.1); border-radius: 11px; color: #e9e7f2; background: rgba(0,0,0,.15); text-align: left; cursor: pointer; }
+.message-file-download:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent), transparent 55%); background: color-mix(in srgb, var(--accent), transparent 93%); }
+.message-file-download:disabled { opacity: .6; cursor: progress; }
+.message-file-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 10px; color: var(--accent-bright); background: color-mix(in srgb, var(--accent), transparent 88%); font-size: 19px; }
+.message-file-name { min-width: 0; flex: 1; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.message-file-action { flex: 0 0 auto; color: var(--accent-bright); font-size: 9px; }
+.directory-mode-switcher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 14px 0 8px; padding: 4px; border: 1px solid rgba(255,255,255,.07); border-radius: 12px; background: rgba(0,0,0,.2); }
+.directory-mode-button { min-width: 0; padding: 9px 5px; border: 0; border-radius: 9px; color: #a4a2b3; background: transparent; font-size: 10px; cursor: pointer; }
+.directory-mode-button.active { color: #f0edff; background: color-mix(in srgb, var(--accent), transparent 78%); }
+.public-directory-panel .field-wrap { margin-top: 12px; }
+.public-directory-panel > .button { width: 100%; margin-top: 10px; }
+.public-directory-status { padding: 12px 2px 6px; color: #9998aa; font-size: 10px; line-height: 1.5; }
+.public-directory-results, .owned-directory-items { display: grid; gap: 7px; margin-top: 7px; }
+.public-directory-result, .owned-directory-item { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 10px; border: 1px solid rgba(255,255,255,.07); border-radius: 11px; color: #e9e7f2; background: rgba(255,255,255,.025); text-align: left; }
+.public-directory-result { width: 100%; cursor: pointer; }
+.public-directory-result:hover { border-color: color-mix(in srgb, var(--accent), transparent 55%); background: color-mix(in srgb, var(--accent), transparent 94%); }
+.public-directory-mark { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 11px; color: var(--accent-bright); background: color-mix(in srgb, var(--accent), transparent 87%); font-size: 17px; }
+.public-directory-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; }
+.public-directory-copy strong { overflow: hidden; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.public-directory-copy small { overflow: hidden; color: #9695a7; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.public-directory-arrow { flex: 0 0 auto; color: var(--accent-bright); font-size: 16px; }
+.mini-apps-settings-card { width: min(540px, 100%); }
+.directory-create-form { margin-top: 18px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,.075); }
+.directory-create-form .setting-heading, .owned-directory-section .setting-heading { margin: 0 0 10px; }
+.directory-create-form .field-wrap { margin-top: 11px; }
+.directory-create-form .button-primary { width: 100%; margin-top: 12px; }
+.owned-directory-section { margin-top: 20px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,.075); }
+.owned-directory-item { font-size: 10px; }
+.owned-directory-item > span:first-child { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.owned-directory-item small { color: #9695a7; }
+.owned-directory-item button { flex: 0 0 auto; padding: 6px 8px; border: 1px solid rgba(241,126,131,.2); border-radius: 8px; color: #f1a4a8; background: rgba(241,126,131,.06); font-size: 9px; cursor: pointer; }
+.mini-app-viewer-overlay { z-index: 85; padding: clamp(8px, 3vw, 36px); }
+.mini-app-viewer-card { display: flex; width: min(1160px, 100%); height: min(820px, 100%); min-height: 300px; flex-direction: column; overflow: hidden; border: 1px solid rgba(255,255,255,.12); border-radius: 18px; background: #101014; box-shadow: 0 30px 90px rgba(0,0,0,.55); }
+.mini-app-viewer-header { display: flex; min-height: 54px; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 0 15px 0 19px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.mini-app-viewer-header > strong { min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.mini-app-viewer-header > div { display: flex; flex: 0 0 auto; align-items: center; gap: 13px; }
+.mini-app-viewer-header a { color: var(--accent-bright); font-size: 10px; text-decoration: none; }
+.mini-app-viewer-header button { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid rgba(255,255,255,.08); border-radius: 9px; color: #e8e5ee; background: rgba(255,255,255,.04); font-size: 20px; cursor: pointer; }
+.mini-app-viewer-card iframe { width: 100%; min-height: 0; flex: 1; border: 0; background: #fff; }
+.mini-app-frame-notice { margin: 0; padding: 10px 15px; color: #f0d8a6; background: #24211a; font-size: 10px; }
+
+@media (max-width: 650px) {
+  .mini-app-viewer-overlay { padding: 0; }
+  .mini-app-viewer-card { width: 100%; height: 100%; border: 0; border-radius: 0; }
+  .mini-app-viewer-header { min-height: 58px; padding-right: 10px; padding-left: 13px; }
+}
 
 @media (min-width: 651px) {
   .app-view { grid-template-columns: 360px minmax(0, 1fr); }
