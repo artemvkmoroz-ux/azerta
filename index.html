@@ -91,6 +91,7 @@
         <div id="profileMenu" class="profile-menu hidden">
           <div class="profile-menu-user"><strong id="myName"></strong><small id="myNickname"></small></div>
           <button id="openAppearanceButton" class="profile-settings-button" type="button">Оформление <span>✦</span></button>
+          <button id="openMiniAppsSettingsButton" class="profile-settings-button" type="button">Мини-приложения и боты <span>⌘</span></button>
           <button id="logoutButton" type="button">Выйти <span>↗</span></button>
         </div>
       </header>
@@ -156,6 +157,7 @@
           <span><strong id="mobileSettingsName"></strong><small id="mobileSettingsNickname"></small></span>
         </div>
         <button id="mobileAppearanceButton" class="mobile-setting-action" type="button"><span class="mobile-setting-icon">◉</span><span><strong>Кастомизация</strong><small>Цвет, эффекты и шрифт</small></span><span class="mobile-setting-chevron">⌄</span></button>
+        <button id="mobileMiniAppsSettingsButton" class="mobile-setting-action" type="button"><span class="mobile-setting-icon">⌘</span><span><strong>Мини-приложения и боты</strong><small>Создать и управлять своими</small></span><span class="mobile-setting-chevron">›</span></button>
         <button id="openStarsButton" class="mobile-setting-action stars-setting-action" type="button"><span class="mobile-setting-icon">⭐</span><span><strong>Звёзды и подарки</strong><small>Задания, подарки и Azerta Premium</small></span><span class="mobile-setting-chevron">›</span></button>
         <button id="mobileLogoutButton" class="mobile-setting-action mobile-logout-action" type="button"><span class="mobile-setting-icon">↗</span><span><strong>Выйти из аккаунта</strong><small>Завершить текущий сеанс</small></span><span class="mobile-setting-chevron">›</span></button>
       </section>
@@ -212,8 +214,8 @@
         <div id="typingIndicator" class="typing-indicator hidden"><span class="typing-dots"><i></i><i></i><i></i></span><span></span></div>
         <div id="channelWriteNotice" class="channel-write-notice hidden">Публиковать в канале могут только moroz и SASHAZIMA.</div>
         <form id="messageForm" class="composer">
-          <label class="attach-button" for="imageInput" title="Отправить фото или видео" aria-label="Отправить фото или видео">＋</label>
-          <input id="imageInput" type="file" accept="image/*,video/*" class="visually-hidden">
+          <label class="attach-button" for="imageInput" title="Прикрепить файл" aria-label="Прикрепить файл">＋</label>
+          <input id="imageInput" type="file" accept="*/*" class="visually-hidden">
           <input id="gifInput" type="file" accept="image/gif,.gif" class="visually-hidden">
           <button id="stickerButton" class="media-button composer-tool-button" type="button" aria-label="Стикеры" title="Стикеры">☺</button>
           <button id="gifButton" class="media-button composer-tool-button" type="button" aria-label="Отправить GIF" title="Выбрать GIF">GIF</button>
@@ -277,21 +279,75 @@
       <span class="eyebrow">НОВЫЙ ЧАТ</span>
       <h2 id="addContactTitle">Кого ищем?</h2>
       <p>Введите точный ник человека. Поиск по списку контактов отключён.</p>
-      <label class="field-wrap" for="contactNickname"><span>Никнейм</span>
-        <div class="input-shell"><span class="input-at">@</span><input id="contactNickname" type="text" maxlength="24" placeholder="никнейм" autocomplete="off" required></div>
-      </label>
-      <button id="lookupContactButton" class="button button-secondary" type="button">Проверить ник</button>
-      <div id="contactPreview" class="contact-preview hidden">
-        <span id="contactPreviewAvatar" class="avatar search-avatar"></span>
-        <span><strong id="contactPreviewName"></strong><small id="contactPreviewNickname"></small></span>
+      <div class="directory-mode-switcher" role="tablist" aria-label="Что искать">
+        <button class="directory-mode-button active" type="button" data-directory-mode="people" role="tab" aria-selected="true">Люди</button>
+        <button class="directory-mode-button" type="button" data-directory-mode="miniApps" role="tab" aria-selected="false">Мини-приложения</button>
+        <button class="directory-mode-button" type="button" data-directory-mode="bots" role="tab" aria-selected="false">Боты</button>
       </div>
-      <label id="contactDisplayNameField" class="field-wrap hidden" for="contactDisplayName"><span>Как отображать в чатах</span>
-        <input id="contactDisplayName" type="text" maxlength="40" placeholder="Имя для списка чатов" required>
-        <small>Это имя увидите только вы.</small>
-      </label>
+      <div id="contactPeoplePanel">
+        <label class="field-wrap" for="contactNickname"><span>Никнейм</span>
+          <div class="input-shell"><span class="input-at">@</span><input id="contactNickname" type="text" maxlength="24" placeholder="никнейм" autocomplete="off" required></div>
+        </label>
+        <button id="lookupContactButton" class="button button-secondary" type="button">Проверить ник</button>
+        <div id="contactPreview" class="contact-preview hidden">
+          <span id="contactPreviewAvatar" class="avatar search-avatar"></span>
+          <span><strong id="contactPreviewName"></strong><small id="contactPreviewNickname"></small></span>
+        </div>
+        <label id="contactDisplayNameField" class="field-wrap hidden" for="contactDisplayName"><span>Как отображать в чатах</span>
+          <input id="contactDisplayName" type="text" maxlength="40" placeholder="Имя для списка чатов" required>
+          <small>Это имя увидите только вы.</small>
+        </label>
+        <button id="createContactChat" class="button button-primary hidden" type="submit"><span>Начать чат</span><span class="button-arrow">↗</span></button>
+      </div>
+      <section id="publicDirectoryPanel" class="public-directory-panel hidden" aria-label="Поиск мини-приложений и ботов">
+        <label class="field-wrap" for="publicDirectorySearch"><span id="publicDirectorySearchLabel">Название мини-приложения</span>
+          <input id="publicDirectorySearch" type="search" maxlength="50" placeholder="Начните вводить название" autocomplete="off">
+        </label>
+        <button id="publicDirectorySearchButton" class="button button-secondary" type="button">Найти</button>
+        <div id="publicDirectoryStatus" class="public-directory-status" aria-live="polite">Введите несколько символов для поиска.</div>
+        <div id="publicDirectoryResults" class="public-directory-results"></div>
+      </section>
       <div id="contactError" class="inline-error hidden" role="alert"></div>
-      <button id="createContactChat" class="button button-primary hidden" type="submit"><span>Начать чат</span><span class="button-arrow">↗</span></button>
     </form>
+  </div>
+
+  <div id="miniAppsSettingsDialog" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="miniAppsSettingsTitle">
+    <section class="modal-card mini-apps-settings-card">
+      <button id="closeMiniAppsSettings" class="modal-close" type="button" aria-label="Закрыть">×</button>
+      <span class="eyebrow">ВАША МАСТЕРСКАЯ</span>
+      <h2 id="miniAppsSettingsTitle">Мини-приложения и боты</h2>
+      <p>Создавайте карточки мини-приложений и простых ботов с ответами по ключевым словам. Они доступны всем пользователям Azerta.</p>
+      <form id="miniAppCreateForm" class="directory-create-form">
+        <div class="setting-heading"><strong>Новое мини-приложение</strong><small>Откроется во встроенном окне</small></div>
+        <label class="field-wrap" for="miniAppNameInput"><span>Название</span><input id="miniAppNameInput" type="text" maxlength="50" placeholder="Например, Музыка" required></label>
+        <label class="field-wrap" for="miniAppUrlInput"><span>Ссылка на сайт (HTTPS)</span><input id="miniAppUrlInput" type="url" maxlength="2000" placeholder="https://example.com" required></label>
+        <div id="miniAppCreateError" class="inline-error hidden" role="alert"></div>
+        <button id="createMiniAppButton" class="button button-primary" type="submit">Создать мини-приложение</button>
+      </form>
+      <form id="customBotCreateForm" class="directory-create-form">
+        <div class="setting-heading"><strong>Новый бот</strong><small>Ник начинается с bot_</small></div>
+        <label class="field-wrap" for="customBotNameInput"><span>Название бота</span><input id="customBotNameInput" type="text" maxlength="50" placeholder="Например, Помощник" required></label>
+        <label class="field-wrap" for="customBotGreetingInput"><span>Приветствие и ответ по умолчанию</span><textarea id="customBotGreetingInput" rows="2" maxlength="500" placeholder="Привет! Напиши, чем помочь." required></textarea></label>
+        <label class="field-wrap" for="customBotResponsesInput"><span>Ответы по ключевым словам</span><textarea id="customBotResponsesInput" rows="4" maxlength="4000" placeholder="привет => Здравствуй!&#10;помощь => Я могу подсказать..." required></textarea><small>Каждый ответ с новой строки в формате: слово или фраза =&gt; ответ. До 20 строк.</small></label>
+        <div id="customBotCreateError" class="inline-error hidden" role="alert"></div>
+        <button id="createCustomBotButton" class="button button-primary" type="submit">Создать бота</button>
+      </form>
+      <section class="owned-directory-section">
+        <div class="setting-heading"><strong>Создано вами</strong><small>Удалить можно только свои записи</small></div>
+        <div id="ownedDirectoryItems" class="owned-directory-items"><span class="setting-note">Загружаем ваши приложения и ботов…</span></div>
+      </section>
+    </section>
+  </div>
+
+  <div id="miniAppViewerDialog" class="modal-overlay mini-app-viewer-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="miniAppViewerTitle">
+    <section class="mini-app-viewer-card">
+      <header class="mini-app-viewer-header">
+        <strong id="miniAppViewerTitle">Мини-приложение</strong>
+        <div><a id="openMiniAppExternal" href="#" target="_blank" rel="noopener noreferrer">Открыть сайт ↗</a><button id="closeMiniAppViewer" type="button" aria-label="Закрыть мини-приложение">×</button></div>
+      </header>
+      <iframe id="miniAppFrame" title="Окно мини-приложения" sandbox="allow-scripts allow-forms allow-popups" referrerpolicy="no-referrer"></iframe>
+      <p id="miniAppFrameNotice" class="mini-app-frame-notice">Если окно пустое, сайт может запрещать встраивание. Нажмите «Открыть сайт».</p>
+    </section>
   </div>
 
   <div id="stickerPicker" class="sticker-picker hidden" role="dialog" aria-label="Стикеры">
