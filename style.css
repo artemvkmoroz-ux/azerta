@@ -1114,9 +1114,14 @@ body.appearance-blur-enabled .conversation { background-color: rgba(0, 0, 0, .76
 .received-gifts-list { display: grid; gap: 6px; }
 .received-gift-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #29272a; border-radius: 11px; background: rgba(255,255,255,.025); }
 .received-gift-row > span { font-size: 24px; }
+.received-gift-emoji { flex: 0 0 auto; }
 .received-gift-row > div { display: flex; flex-direction: column; gap: 3px; }
 .received-gift-row strong { color: #eee8dc; font-size: 9px; }
 .received-gift-row small { color: #99949a; font-size: 8px; }
+.gift-sell-button { flex: 0 0 auto; margin-left: auto; padding: 6px 8px; border: 1px solid rgba(255, 207, 89, .22); border-radius: 8px; color: #f2d284; background: rgba(255, 192, 64, .08); font-size: 8px; cursor: pointer; }
+.gift-sell-button:hover:not(:disabled) { border-color: rgba(255, 207, 89, .5); background: rgba(255, 192, 64, .14); }
+.gift-sell-button:disabled { opacity: .55; cursor: progress; }
+.gift-sold-label { flex: 0 0 auto; margin-left: auto; color: #8fcaad; font-size: 8px; }
 .premium-name-star { display: inline-flex; width: 15px; height: 15px; align-items: center; justify-content: center; margin-left: 4px; border: 1px solid rgba(255, 226, 151, .54); border-radius: 50%; color: #fff0bd; background: linear-gradient(145deg, #d49d36, #7d5317); box-shadow: 0 0 9px rgba(255, 198, 76, .2); font-size: 10px; line-height: 1; vertical-align: 1px; }
 body.premium-active .mobile-settings-profile { border-color: rgba(255, 205, 94, .5); background: radial-gradient(ellipse at 82% 10%, rgba(255, 200, 83, .25), transparent 50%), linear-gradient(145deg, #302516, #111); }
 body.premium-active .mobile-settings-profile strong { color: #ffe5a7; }
@@ -1137,4 +1142,66 @@ body.premium-active .profile-button { border-color: rgba(255, 205, 94, .58); box
   .star-task-icon { width: 29px; height: 29px; }
   .star-task-claim { grid-column: 2; justify-self: start; }
   .gift-message-card { min-width: 165px; min-height: 170px; }
+}
+
+/* Azerta — новогодняя тема.
+   Это отдельный слой поверх style.css: разметка и расположение элементов не меняются.
+   Включается классом html.ny (его ставит newyear.js). Выключить: ?ny=off в адресе
+   или localStorage["azerta-newyear"] = "off"; вернуть: ?ny=on */
+
+html.ny {
+  --ny-red: #ff5a66;
+  --ny-gold: #ffd166;
+  --ny-green: #45d9a0;
+  --ny-ice: #eaf4ff;
+}
+
+html.ny ::selection { color: #fff; background: rgba(255, 90, 102, .38); }
+
+/* Снег: холст поверх приложения, но под окнами, звонками и уведомлениями */
+.ny-snow { position: fixed; inset: 0; z-index: 65; width: 100%; height: 100%; pointer-events: none; }
+
+/* Гирлянда по верхнему краю */
+.ny-garland { position: fixed; top: env(safe-area-inset-top, 0px); right: 0; left: 0; z-index: 70; height: 26px; overflow: hidden; pointer-events: none; }
+.ny-garland svg { display: block; }
+.ny-bulb { animation: ny-twinkle 2.4s ease-in-out infinite; }
+.ny-bulb ellipse, .ny-bulb circle { fill: var(--c); }
+.ny-bulb circle { opacity: .22; }
+@keyframes ny-twinkle { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+
+/* Колпак Деда Мороза на логотипе (везде, где есть знак Azerta) */
+html.ny .brand-mark::after {
+  content: "";
+  position: absolute;
+  top: -46%;
+  left: -26%;
+  width: 80%;
+  aspect-ratio: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M4 24Q6 9 20 6Q22 11 28 23Z%22 fill=%22%23e8404d%22/%3E%3Cpath d=%22M9 14Q13 9 20 8L21 12Q14 12 10 17Z%22 fill=%22%23ff6b76%22 opacity=%22.7%22/%3E%3Crect x=%222%22 y=%2221%22 width=%2228%22 height=%227%22 rx=%223.5%22 fill=%22%23fff%22/%3E%3Ccircle cx=%2221%22 cy=%226%22 r=%223.6%22 fill=%22%23fff%22/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: rotate(-14deg);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45));
+  pointer-events: none;
+}
+
+/* Экран входа: тёплое свечение и ёлочки */
+html.ny .auth-brand::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  content: "";
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(255, 90, 102, .14), transparent 45%),
+    radial-gradient(ellipse at 88% 100%, rgba(69, 217, 160, .14), transparent 50%);
+  pointer-events: none;
+}
+.ny-trees { position: absolute; right: 0; bottom: 0; z-index: 0; width: 58%; max-width: 300px; height: auto; opacity: .6; pointer-events: none; }
+.ny-star { transform-box: fill-box; transform-origin: center; animation: ny-star 2.6s ease-in-out infinite; }
+@keyframes ny-star { 0%, 100% { opacity: .7; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.18); } }
+
+html.ny .ambient-one { background: #d6414f; }
+html.ny .ambient-two { background: #1f8a69; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-snow { display: none; }
+  .ny-bulb, .ny-star { animation: none; }
 }
