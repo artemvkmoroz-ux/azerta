@@ -734,7 +734,7 @@ body { background: #000; }
 .profile-menu, .chat-actions-menu, .sticker-picker { border-color: #34333d; background: #151515; }
 
 @media (max-width: 900px) {
-  .app-view { width: 100vw; height: 100dvh; margin: 0; }
+  .app-view { width: 100vw; height: 100dvh; min-height: 0; margin: 0; }
 }
 
 @media (max-width: 650px) {
@@ -854,6 +854,7 @@ body { background: #000; }
 }
 
 @media (min-width: 651px) {
+  .app-view { grid-template-rows: minmax(0, 1fr); }
   .conversation { min-height: 0; overflow: hidden; }
   .chat-screen { min-height: 0; height: 100%; }
   #messageForm.composer { display: flex; min-width: 0; flex: 0 0 auto; align-self: stretch; position: relative; z-index: 5; }
@@ -1007,7 +1008,7 @@ body { background: #000; }
 }
 
 @media (min-width: 901px) {
-  .app-view { width: min(1700px, calc(100vw - 48px)); height: min(1000px, calc(100dvh - 48px)); min-height: 620px; margin: 24px auto; border: 1px solid #25252b; border-radius: 24px; box-shadow: 0 24px 80px rgba(0,0,0,.4); }
+  .app-view { width: min(1700px, calc(100vw - 48px)); height: min(1000px, calc(100dvh - 48px)); min-height: 0; margin: 24px auto; border: 1px solid #25252b; border-radius: 24px; box-shadow: 0 24px 80px rgba(0,0,0,.4); }
 }
 
 .appearance-switch { position: relative; display: flex; min-height: 40px; align-items: center; justify-content: space-between; gap: 12px; color: #c9c7d2; font-size: 10px; cursor: pointer; }
