@@ -1231,3 +1231,19 @@ html.ny .ambient-two { background: #1f8a69; }
 .x-arrows { display: none; position: fixed; right: 6px; top: 50%; z-index: 30; flex-direction: column; gap: 8px; transform: translateY(-50%); }
 .x-arrows button { width: 40px; height: 40px; border: 1px solid #ffffff22; border-radius: 50%; background: #171717dd; color: #fff; font-size: 18px; }
 .app-view[data-mobile-tab="settings"]:not(.chat-open) .x-arrows { display: flex; }
+
+/* Игры на весь экран */
+#mobileGamesPanel { overflow-y: auto !important; min-height: 0; }
+.g-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px; flex-shrink: 0; }
+.g-list .x-card { margin: 0; min-height: 80px; }
+#stage { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; overflow-y: auto; background: #10111a; color: #fff; padding: env(safe-area-inset-top) 8px calc(env(safe-area-inset-bottom) + 8px); }
+#stage[hidden] { display: none; }
+#stage header { display: flex; justify-content: space-between; align-items: center; padding: 8px; }
+#stage header button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #ffffff14; color: #fff; font-size: 18px; }
+#stage #game { align-items: center; text-align: center; width: 100%; max-width: 480px; margin: auto; }
+.g-board { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 4px; width: min(100%, 65vh); touch-action: none; }
+.g-board button { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 10px; background: #ffffff14; color: #fff; font-size: calc(96px / var(--n)); }
+#game canvas { width: min(100%, 55vh); background: #ffffff0d; border-radius: 12px; touch-action: none; }
+.g-pad { display: flex; gap: 8px; } .g-pad button { width: 64px; height: 52px; border: 0; border-radius: 14px; background: #ffffff1f; color: #fff; font-size: 22px; }
+#game input { font-size: 24px; width: 140px; text-align: center; padding: 8px; border-radius: 12px; border: 1px solid #ffffff33; background: transparent; color: #fff; }
+.g-again { flex-shrink: 0; }
