@@ -150,3 +150,11 @@ onAuthStateChanged(auth, (u) => {
     $("#bugInbox").replaceChildren(...s.docs.map((x) => item(`@${x.data().fromNick}: ${x.data().text.slice(0, 60)}`, () => answer(x))));
   }, fail));
 });
+
+// ── Стрелки прокрутки настроек ──
+const arrows = el("div", "x-arrows", '<button type="button" aria-label="Вверх">↑</button><button type="button" aria-label="Вниз">↓</button>');
+$("#appView").append(arrows);
+arrows.querySelectorAll("button").forEach((b, i) => (b.onclick = () => {
+  const p = $("#mobileSettingsPanel");
+  p.scrollBy({ top: (i ? 1 : -1) * p.clientHeight * 0.7, behavior: "smooth" });
+}));
