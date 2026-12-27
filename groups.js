@@ -60,6 +60,7 @@ window.azertaGroupPanel = async function open(start) {
     row.append(el("span", `${p.name || p.nickname || "Участник"}${role}`));
     row.firstChild.dataset.uid = uid;
     if (owner && uid !== me) row.append(btn(admins.includes(uid) ? "Снять админа" : "В админы", () => save({ admins: admins.includes(uid) ? arrayRemove(uid) : arrayUnion(uid) })));
+    if (owner && uid !== me) row.append(btn("Передать права", () => confirm("Сделать этого участника создателем? Вернуть права сможет только он.") && save({ createdBy: uid, admins: [...new Set([...admins.filter((a) => a !== uid), me])] })));
     // после удаления ссылка меняется, чтобы удалённый не вернулся по старой
     if (uid !== me && uid !== g.createdBy && (owner || (boss && !admins.includes(uid))))
       row.append(btn("Удалить", () => confirm("Удалить участника?") && save({ participants: arrayRemove(uid), invite: newCode(), ...(owner ? { admins: arrayRemove(uid) } : {}) })));
