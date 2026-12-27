@@ -48,3 +48,14 @@ all("🎲 Случайный стиль", (names) => names[Math.floor(Math.rando
 all("Сбросить всё", () => "");
 $("#appearanceDialog .modal-card").append(box);
 apply();
+
+// свой цвет фильтра
+const tint = document.createElement("div"); tint.className = "c-tint"; document.body.append(tint);
+const picker = document.createElement("label"); picker.className = "c-row";
+picker.innerHTML = 'Свой цвет фильтра <input type="color"><button type="button" class="x-card">Убрать</button>';
+const input = picker.querySelector("input");
+const paintTint = (color) => { tint.style.background = color || "transparent"; if (color) input.value = color; };
+input.oninput = () => { localStorage.setItem("azerta-tint", input.value); paintTint(input.value); };
+picker.querySelector("button").onclick = () => { localStorage.removeItem("azerta-tint"); paintTint(""); };
+box.append(picker);
+paintTint(localStorage.getItem("azerta-tint"));
