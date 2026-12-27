@@ -3306,11 +3306,12 @@ function renderMessages(messageDocs) {
     const controls = !message.deleted ? `<span class="message-actions">${textActions}<button type="button" data-delete-for-me="${escapeHTML(item.id)}" title="Удалить у себя">Удалить</button>${mine ? `<button type="button" data-delete-everyone="${escapeHTML(item.id)}" title="Удалить у всех">У всех</button>` : ""}</span>` : "";
     return `${divider}<article class="message-row${mine ? " mine" : ""}" data-message-id="${escapeHTML(item.id)}">
       ${mine ? "" : `<span class="avatar message-avatar">${avatarMarkup({ uid: message.senderId, name: message.senderName })}</span>`}
-      <div class="message-content"><div class="message-meta">${mine ? "" : `<strong>${escapeHTML(message.senderName || "Пользователь Azerta")}${premiumBadgeMarkup(message.senderId)}${verifiedBadgeMarkup(message.senderId)}</strong>`}<time>${escapeHTML(timeLabel(message.createdAt))}</time></div>
+      <div class="message-content"><div class="message-meta">${mine ? "" : `<strong data-uid="${escapeHTML(message.senderId)}">${escapeHTML(message.senderName || "Пользователь Azerta")}${premiumBadgeMarkup(message.senderId)}${verifiedBadgeMarkup(message.senderId)}</strong>`}<time>${escapeHTML(timeLabel(message.createdAt))}</time></div>
       <div class="message-bubble">${body}<div class="message-foot">${receipt}${controls}</div></div></div>
     </article>`;
   }).join("");
   messagesElement.innerHTML = markup || `<div class="messages-empty"><span class="empty-message-mark">✳</span><strong>Здесь пока тихо</strong><span>Отправьте приветственное сообщение.</span></div>`;
+  window.azertaParty?.(activeChat, messageDocs);
   messagesElement.querySelectorAll("[data-image-url]").forEach((button) => button.addEventListener("click", () => showImage(button.dataset.imageUrl)));
   messagesElement.querySelectorAll("[data-firestore-image]").forEach((button) => button.addEventListener("click", () => {
     loadFirestoreMedia(button).then(showImage).catch((error) => showToast(`Не удалось открыть изображение: ${friendlyAuthError(error)}`, "error"));
