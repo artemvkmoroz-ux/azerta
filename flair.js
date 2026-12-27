@@ -70,15 +70,20 @@ async function useIcon(src) {
 });
 
 // ── Цветной ник ──
+const RAINBOW = "background:linear-gradient(90deg,#ff4d4d,#ffd93d,#4dff88,#4dc9ff,#b06bff,#ff4d4d) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:az-rainbow 4s linear infinite";
 const style = document.createElement("style");
 document.head.append(style);
+const rainbow = document.createElement("button");
+rainbow.type = "button"; rainbow.className = "x-card"; rainbow.textContent = "🌈 Радужный";
+rainbow.onclick = () => auth.currentUser && setDoc(doc(db, "styles", auth.currentUser.uid), { color: "rainbow" }).catch(fail);
+$("#nickReset").after(rainbow);
 let unsubscribe;
 onAuthStateChanged(auth, (user) => {
   unsubscribe?.(); style.textContent = "";
   if (!user) return;
   $("#mobileSettingsNickname").dataset.uid = user.uid;
   unsubscribe = onSnapshot(collection(db, "styles"), (snap) => {
-    style.textContent = snap.docs.filter((d) => /^\w+$/.test(d.id) && /^#[0-9a-f]{6}$/.test(d.data().color)).map((d) => `[data-uid="${d.id}"]{color:${d.data().color}!important}`).join("");
+    style.textContent = snap.docs.filter((d) => /^\w+$/.test(d.id) && /^(#[0-9a-f]{6}|rainbow)$/.test(d.data().color)).map((d) => `[data-uid="${d.id}"]{${d.data().color === "rainbow" ? RAINBOW : `color:${d.data().color}!important`}}`).join("");
   }, console.warn);
 });
 $("#nickColor").onchange = (e) => auth.currentUser && setDoc(doc(db, "styles", auth.currentUser.uid), { color: e.target.value }).catch(fail);
