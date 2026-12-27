@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase.js";
+import { LUX_GIFTS } from "./gifts.js?v=2";
 import { stickerHTML } from "./stickers.js";
 import { showStatus, attachVideo, playStory } from "./extras.js";
 import {
@@ -152,6 +153,7 @@ const STAR_TASKS = [
   { id: "first_chat", title: "Начать первое общение", description: "Создайте личный чат и отправьте привет.", amount: 25 }
 ];
 const STAR_GIFTS = [
+  ...LUX_GIFTS,
   { id: "heart", emoji: "💝", name: "Сердце с бантом", price: 15 },
   { id: "teddy", emoji: "🧸", name: "Плюшевый мишка", price: 15 },
   { id: "lollipop", emoji: "🍭", name: "Леденец", price: 15 },
@@ -1308,7 +1310,7 @@ function renderStarGiftCatalog() {
     ? `Для ${recipient.name || "собеседника"}`
     : "Откройте личный чат, чтобы выбрать получателя";
   target.innerHTML = STAR_GIFTS.map((gift) => `<article class="star-gift-card">
-    <span class="star-gift-emoji" aria-hidden="true">${gift.emoji}</span>
+    <span class="star-gift-emoji" aria-hidden="true">${gift.art || gift.emoji}</span>
     <strong>${escapeHTML(gift.name)}</strong>
     <small>⭐ ${gift.price}</small>
     <button type="button" data-send-star-gift="${escapeHTML(gift.id)}"${recipient ? "" : " disabled"}>Подарить</button>
@@ -1336,7 +1338,7 @@ function renderReceivedGifts() {
     const sold = soldGiftIds.has(gift.id);
     const resaleValue = Math.floor(item.price / 2);
     return `<article class="received-gift-row">
-      <span class="received-gift-emoji">${item.emoji}</span>
+      <span class="received-gift-emoji">${item.art || item.emoji}</span>
       <div><strong>${escapeHTML(item.name)}</strong><small>От ${escapeHTML(gift.senderName || "пользователя Azerta")} · цена ⭐ ${item.price}</small></div>
       ${sold
         ? '<span class="gift-sold-label">Продано</span>'
@@ -3390,7 +3392,7 @@ function renderMessages(messageDocs) {
 function giftMessageMarkup(message) {
   const gift = STAR_GIFTS.find((item) => item.id === message.giftItemId);
   if (!gift) return `<p>${linkifyMessageText(message.text || "Вам отправили подарок.")}</p>`;
-  return `<div class="gift-message-card"><span class="gift-message-glow"></span><span class="gift-message-emoji">${gift.emoji}</span><strong>${escapeHTML(gift.name)}</strong><small>Подарок от ${escapeHTML(message.senderName || "пользователя Azerta")}</small><span class="gift-message-price">⭐ ${gift.price}</span></div>`;
+  return `<div class="gift-message-card"><span class="gift-message-glow"></span><span class="gift-message-emoji">${gift.art || gift.emoji}</span><strong>${escapeHTML(gift.name)}</strong><small>Подарок от ${escapeHTML(message.senderName || "пользователя Azerta")}</small><span class="gift-message-price">⭐ ${gift.price}</span></div>`;
 }
 
 function draftStorageKey(chatId) {
