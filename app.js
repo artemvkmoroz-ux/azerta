@@ -874,6 +874,8 @@ async function updateSettingsVideoBanner(profile) {
 async function updateChatVideoBanner(profile, chatId) {
   const banner = $("#chatVideoBanner");
   const video = $("#chatVideoBannerPlayer");
+  clearChatVideoBanner();
+  return;
   if (activeChannel || activeChat !== chatId || !profile?.videoBannerReady || !profile.videoBannerId || !profile.videoBannerChunkCount) {
     if (activeChat === chatId) clearChatVideoBanner();
     return;
@@ -1013,6 +1015,15 @@ function escapeHTML(value = "") {
 }
 
 function linkifyMessageText(value = "") {
+  const buttons = [];
+  const body = String(value).replace(/\[\[([^|\]]{1,40})\|(https:\/\/[^\]\s]+)\]\]/g, (m, title, url) => {
+    buttons.push(`<a class="post-button" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(title)}</a>`);
+    return "";
+  });
+  return formatText(body.trim()) + buttons.join("");
+}
+
+function formatText(value = "") {
   // **жирный**, __курсив__, ~~зачёркнутый~~, ||спойлер||
   return linkifyPlain(value).split(/(<a [\s\S]*?<\/a>)/).map((part, i) => (i % 2 ? part : part
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
@@ -2314,7 +2325,7 @@ async function callMobilePeer(peerUid, kind) {
 }
 
 function messagePreview(...args) {
-  return String(messagePreviewRaw(...args) ?? "").replace(/\|\|[\s\S]+?\|\|/g, "▒▒▒");
+  return String(messagePreviewRaw(...args) ?? "").replace(/\[\[([^|\]]+)\|[^\]]*\]\]/g, "[$1]").replace(/\|\|[\s\S]+?\|\|/g, "▒▒▒");
 }
 
 function messagePreviewRaw(message) {
@@ -5105,3 +5116,4 @@ window.azertaGroup = () => (activeChat && !activeChannel && activeChatData?.type
 
 window.azertaStartChat = startChat;
 window.azertaGifts = STAR_GIFTS;
+window.azertaLoad = loadChunkedAsset;
