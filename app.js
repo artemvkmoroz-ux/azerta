@@ -5082,3 +5082,7 @@ window.azertaPeer = () => {
 };
 
 window.azertaCall = () => callState;
+
+window.azertaGroup = () => (activeChat && !activeChannel && activeChatData?.type === "group"
+  ? { ...activeChatData, id: activeChat.id || activeChat }
+  : null);
