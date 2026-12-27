@@ -2118,7 +2118,7 @@ async function renderChatList() {
     if (chat.type === "customBot") {
       return { chat, person: { uid: chat.botNickname, name: chat.title || "Бот Azerta", nickname: chat.botNickname } };
     }
-    if (chat.type === "group") return { chat, person: { uid: chat.id, name: chat.title || "Группа", nickname: `${chat.participants.length} участника` } };
+    if (chat.type === "group") return { chat, person: { uid: chat.id, photoURL: chat.photo || "", name: chat.title || "Группа", nickname: `${chat.participants.length} участника` } };
     const otherId = chat.participants.find((uid) => uid !== currentUser.uid);
     const person = otherId ? await getDirectoryUser(otherId) : { name: "Чат" };
     return { chat, person: { ...person, name: chat.displayNames?.[currentUser.uid] || person.name } };
@@ -4174,7 +4174,8 @@ function startCallSound() {
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.type = "sine";
-      oscillator.frequency.value = 660;
+      oscillator.frequency.value = [660, 880, 440, 990][Number(localStorage.getItem("azerta-ring")) || 0];
+      if (localStorage.getItem("azerta-ring") === "3") oscillator.frequency.linearRampToValueAtTime(1320, context.currentTime + 0.4);
       gain.gain.setValueAtTime(0.0001, context.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.035, context.currentTime + 0.04);
       gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.45);
