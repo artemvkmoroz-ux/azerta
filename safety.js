@@ -33,6 +33,7 @@ const more = button("⋯", () => {
     button(t("Закрыть"), () => d.remove())
   );
   document.body.append(d);
+  window.azertaProfileExtras?.(box, other);
 }, "icon-button");
 more.setAttribute("aria-label", "Блокировка и жалоба");
 $("#searchChatButton").after(more);
