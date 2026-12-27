@@ -1314,3 +1314,8 @@ html.ny .ambient-two { background: #1f8a69; }
 .c-row select { padding: 8px; border-radius: 10px; border: 1px solid #ffffff22; background: #1b1b24; color: #fff; }
 @keyframes az-up { from { opacity: 0; transform: translateY(18px); } }
 @keyframes az-side { from { opacity: 0; transform: translateX(-30px); } }
+.s-wrap { flex-wrap: wrap; } .s-wrap .sel { border-color: #a293ff; background: #a293ff44; }
+.spoiler { background: #8b8b9b; color: transparent; border-radius: 4px; cursor: pointer; user-select: none; } .spoiler a { visibility: hidden; }
+.spoiler.open { background: #ffffff14; color: inherit; user-select: text; } .spoiler.open a { visibility: visible; }
+.s-speed { margin-left: 6px; padding: 4px 8px; border: 0; border-radius: 10px; background: #ffffff22; color: inherit; }
+.s-streak { font-size: 13px; }
