@@ -1013,6 +1013,15 @@ function escapeHTML(value = "") {
 }
 
 function linkifyMessageText(value = "") {
+  // **жирный**, __курсив__, ~~зачёркнутый~~, ||спойлер||
+  return linkifyPlain(value).split(/(<a [\s\S]*?<\/a>)/).map((part, i) => (i % 2 ? part : part
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/__([^_]+)__/g, "<i>$1</i>")
+    .replace(/~~([^~]+)~~/g, "<s>$1</s>"))).join("")
+    .replace(/\|\|([\s\S]+?)\|\|/g, '<span class="spoiler">$1</span>');
+}
+
+function linkifyPlain(value = "") {
   const text = String(value);
   const links = /(?:https?:\/\/|www\.)[^\s<>"']+/gi;
   let html = "";
@@ -2304,7 +2313,11 @@ async function callMobilePeer(peerUid, kind) {
   }
 }
 
-function messagePreview(message) {
+function messagePreview(...args) {
+  return String(messagePreviewRaw(...args) ?? "").replace(/\|\|[\s\S]+?\|\|/g, "▒▒▒");
+}
+
+function messagePreviewRaw(message) {
   if (!message) return "Начните разговор";
   if (message.messageKind === "sticker") return `${message.text || "☺"} Стикер`;
   if (message.text) return message.text;
@@ -3312,6 +3325,7 @@ function renderMessages(messageDocs) {
   }).join("");
   messagesElement.innerHTML = markup || `<div class="messages-empty"><span class="empty-message-mark">✳</span><strong>Здесь пока тихо</strong><span>Отправьте приветственное сообщение.</span></div>`;
   window.azertaParty?.(activeChat, messageDocs);
+  window.azertaSocial?.(activeChat, messageDocs);
   messagesElement.querySelectorAll("[data-image-url]").forEach((button) => button.addEventListener("click", () => showImage(button.dataset.imageUrl)));
   messagesElement.querySelectorAll("[data-firestore-image]").forEach((button) => button.addEventListener("click", () => {
     loadFirestoreMedia(button).then(showImage).catch((error) => showToast(`Не удалось открыть изображение: ${friendlyAuthError(error)}`, "error"));
@@ -5088,3 +5102,6 @@ window.azertaCall = () => callState;
 window.azertaGroup = () => (activeChat && !activeChannel && activeChatData?.type === "group"
   ? { ...activeChatData, id: activeChat.id || activeChat }
   : null);
+
+window.azertaStartChat = startChat;
+window.azertaGifts = STAR_GIFTS;
