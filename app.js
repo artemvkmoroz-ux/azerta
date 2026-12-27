@@ -4142,8 +4142,10 @@ function listenForCalls() {
       finishCall();
     }
     // старые зависшие вызовы (старше 90 с) не должны перекрывать новые
-    const ringing = snapshot.docs.find((item) => item.data().calleeId === currentUser.uid && item.data().status === "ringing"
-      && Date.now() - (item.data().createdAt?.toMillis?.() ?? Date.now()) < 90000);
+    const age = (item) => Date.now() - (item.data().createdAt?.toMillis?.() ?? Date.now());
+    const ringing = snapshot.docs
+      .filter((item) => item.data().calleeId === currentUser.uid && item.data().status === "ringing" && age(item) < 600000)
+      .sort((x, y) => age(x) - age(y))[0];
     if (ringing && !callState) {
       const data = ringing.data();
       const caller = await getDirectoryUser(data.callerId);
@@ -4200,6 +4202,20 @@ function stopCallSound() {
 function installPeerConnection(call) {
   const pc = new RTCPeerConnection(callConfiguration);
   call.peer = pc;
+  let diag = $("#callDiag");
+  if (!diag) {
+    diag = document.createElement("small");
+    diag.id = "callDiag";
+    $(".active-call-info").append(diag);
+  }
+  let relay = false;
+  const report = () => {
+    diag.textContent = `TURN: ${relay ? "есть" : pc.iceGatheringState === "complete" ? "НЕ отвечает" : "проверка"} · связь: ${pc.iceConnectionState}`;
+  };
+  pc.addEventListener("icecandidate", (event) => { if (event.candidate?.candidate.includes(" typ relay")) relay = true; report(); });
+  pc.addEventListener("icegatheringstatechange", report);
+  pc.addEventListener("iceconnectionstatechange", report);
+  report();
   call.localStream.getTracks().forEach((track) => pc.addTrack(track, call.localStream));
   pc.ontrack = (event) => {
     const stream = event.streams[0];
@@ -4275,6 +4291,12 @@ async function beginCall(kind) {
       status: "ringing",
       offer: { type: peer.localDescription.type, sdp: peer.localDescription.sdp },
     });
+    setTimeout(() => {
+      if (callState?.id === callRef.id && !callState.remoteDescriptionSet) {
+        showToast("Собеседник не отвечает.");
+        endCall();
+      }
+    }, 60000);
     callDocUnsubscribe = onSnapshot(callRef, async (snapshot) => {
       if (!snapshot.exists() || !callState || callState.id !== callRef.id) return;
       const data = snapshot.data();
@@ -5058,3 +5080,5 @@ window.azertaPeer = () => {
   if (!activeChat || activeChannel || !d || (d.type && d.type !== "direct") || d.participants?.length !== 2) return null;
   return d.participants.find((uid) => uid !== currentUser.uid);
 };
+
+window.azertaCall = () => callState;
