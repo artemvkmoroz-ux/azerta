@@ -90,3 +90,34 @@ flip.onclick = async () => {
 };
 new MutationObserver(() => (flip.hidden = local.classList.contains("hidden"))).observe(local, { attributes: true, attributeFilter: ["class"] });
 flip.hidden = true;
+
+// ── Значки, темы и салют при соединении ──
+const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+const phone = '<path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2 4.6.9.9 4c-10 2-20-8-18-18l4 .9.9 4.6z"/>';
+$("#muteCall").innerHTML = icon('<path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm-7-4h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.9V21h-2v-3.1A7 7 0 0 1 5 11Z"/>');
+$("#cameraCall").innerHTML = icon('<path d="M3 6h12v4l6-4v12l-6-4v4H3z"/>');
+$("#acceptCall").innerHTML = icon(phone);
+for (const id of ["#hangupCall", "#declineCall"]) $(id).innerHTML = icon(`<g transform="rotate(135 12 12)">${phone}</g>`);
+
+const themes = ["", "ocean", "sunset", "aurora"];
+let theme = Number(localStorage.getItem("azerta-call-theme")) || 0;
+const paint = () => themes.forEach((name, i) => name && [active, incoming].forEach((n) => n.classList.toggle("t-" + name, i === theme % 4)));
+const palette = document.createElement("button");
+palette.type = "button"; palette.className = "call-theme"; palette.textContent = "🎨"; palette.setAttribute("aria-label", "Сменить тему звонка");
+palette.onclick = () => { theme = (theme + 1) % 4; localStorage.setItem("azerta-call-theme", theme); paint(); };
+card.append(palette); paint();
+
+const state = $("#callState");
+let was = false;
+new MutationObserver(() => {
+  const now = state.textContent === "НА СВЯЗИ";
+  if (now && !was) for (let i = 0; i < 28; i++) {
+    const p = document.createElement("i");
+    p.className = "call-spark";
+    p.style.cssText = `--x:${Math.cos(i) * (90 + (i % 5) * 30)}px;--y:${Math.sin(i) * (90 + (i % 7) * 25)}px;background:hsl(${i * 37} 100% 70%)`;
+    active.append(p);
+    setTimeout(() => p.remove(), 1200);
+  }
+  was = now;
+  active.classList.toggle("live", now);
+}).observe(state, { childList: true, characterData: true, subtree: true });
