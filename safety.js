@@ -1,10 +1,12 @@
 import { auth, db } from "./firebase.js";
-import { doc, getDoc, setDoc, addDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, setDoc, addDoc, deleteDoc, updateDoc, arrayUnion, collection, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const $ = (s) => document.querySelector(s), t = (s) => window.azT?.(s) || s;
 const button = (text, action, cls = "x-card") => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text; b.onclick = action; return b; };
 
 const more = button("⋯", () => {
+  const group = window.azertaGroup?.();
+  if (group) return addMembers(group);
   const other = window.azertaPeer?.();
   if (!other) return alert(t("Это доступно только в личном чате"));
   const me = auth.currentUser.uid, name = $("#chatHeaderName").textContent;
@@ -45,3 +47,36 @@ onAuthStateChanged(auth, (u) => {
     list.lastChild.replaceChildren(...s.docs.map((x) => button(`${x.data().name} ✕`, () => deleteDoc(x.ref))));
   }, console.warn);
 });
+
+// ── Добавление участников в группу ──
+function addMembers(group) {
+  if (group.createdBy !== auth.currentUser.uid) return alert("Добавлять участников может только создатель группы");
+  const d = document.createElement("div");
+  d.className = "modal-overlay";
+  d.innerHTML = '<div class="modal-card x-box"><strong>Добавить участников</strong><input placeholder="Ники через запятую"><small></small></div>';
+  const msg = d.querySelector("small");
+  const add = button("Добавить", async () => {
+    const nicks = [...new Set(d.querySelector("input").value.toLowerCase().split(/[,\s]+/).map((n) => n.replace(/^@/, "")).filter(Boolean))];
+    if (!nicks.length) return (msg.textContent = "Введите ник");
+    add.disabled = true;
+    try {
+      const uids = [];
+      for (const nick of nicks) {
+        const claim = await getDoc(doc(db, "usernameClaims", nick));
+        if (!claim.exists()) throw new Error(`Пользователь @${nick} не найден`);
+        if (!group.participants.includes(claim.data().uid)) uids.push(claim.data().uid);
+      }
+      if (!uids.length) throw new Error("Они уже в группе");
+      if (group.participants.length + uids.length > 100) throw new Error("В группе может быть не более 100 участников");
+      const patch = { participants: arrayUnion(...uids) };
+      for (const uid of uids) patch[`unread.${uid}`] = 0;
+      await updateDoc(doc(db, "chats", group.id), patch);
+      d.remove();
+    } catch (error) {
+      msg.textContent = error.code ? "Не получилось. Проверьте правила Firestore." : error.message;
+      add.disabled = false;
+    }
+  });
+  d.firstChild.append(add, button("Закрыть", () => d.remove()));
+  document.body.append(d);
+}
