@@ -1,5 +1,5 @@
 import { auth, db } from "./firebase.js";
-import { LUX_GIFTS } from "./gifts.js?v=2";
+import { LUX_GIFTS } from "./gifts.js?v=3";
 import { stickerHTML } from "./stickers.js";
 import { showStatus, attachVideo, playStory } from "./extras.js";
 import {
