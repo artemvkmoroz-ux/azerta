@@ -58,6 +58,7 @@ window.azertaGroupPanel = async function open(start) {
     const role = uid === g.createdBy ? " · создатель" : admins.includes(uid) ? " · админ" : "";
     const row = el("div", "", "g-row");
     row.append(el("span", `${p.name || p.nickname || "Участник"}${role}`));
+    row.firstChild.dataset.uid = uid;
     if (owner && uid !== me) row.append(btn(admins.includes(uid) ? "Снять админа" : "В админы", () => save({ admins: admins.includes(uid) ? arrayRemove(uid) : arrayUnion(uid) })));
     // после удаления ссылка меняется, чтобы удалённый не вернулся по старой
     if (uid !== me && uid !== g.createdBy && (owner || (boss && !admins.includes(uid))))
