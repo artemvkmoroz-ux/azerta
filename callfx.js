@@ -1,0 +1,92 @@
+const $ = (s) => document.querySelector(s);
+const active = $("#activeCall"), incoming = $("#incomingCall"), audio = $("#remoteAudio"), local = $("#localVideo");
+const card = active.querySelector(".active-call-card");
+const cv = document.createElement("canvas"); cv.className = "call-fx"; active.prepend(cv);
+const c = cv.getContext("2d");
+const flip = document.createElement("button");
+flip.type = "button"; flip.className = "call-flip"; flip.textContent = "🔄"; flip.setAttribute("aria-label", "Переключить камеру");
+card.append(flip);
+const stars = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() * 1.8 + 0.4 }));
+let ctx, analyser, source, stream, frame, buzz, data = new Uint8Array(64);
+
+// звуковые волны по голосу собеседника
+function listen() {
+  if (!audio.srcObject || audio.srcObject === stream) return;
+  stream = audio.srcObject;
+  try {
+    ctx ||= new (window.AudioContext || window.webkitAudioContext)();
+    source?.disconnect();
+    analyser = ctx.createAnalyser(); analyser.fftSize = 128;
+    source = ctx.createMediaStreamSource(stream); source.connect(analyser);
+  } catch (error) { console.warn(error); }
+}
+function draw(time) {
+  listen();
+  cv.width = innerWidth; cv.height = innerHeight;
+  analyser?.getByteFrequencyData(data);
+  c.fillStyle = "#fff";
+  for (const s of stars) {
+    c.globalAlpha = 0.25 + 0.25 * Math.sin(time / 500 + s.x * 20);
+    c.beginPath(); c.arc(s.x * cv.width, ((s.y - time / 60000 + 1) % 1) * cv.height, s.s, 0, 7); c.fill();
+  }
+  const avatar = $("#remoteAudioAvatar");
+  if (!avatar.classList.contains("hidden")) {
+    const r = $("#callAvatar").getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    c.globalAlpha = 0.9; c.lineWidth = 4; c.lineCap = "round";
+    for (let i = 0; i < 56; i++) {
+      const a = (i / 56) * Math.PI * 2, v = data[i % 28] / 255;
+      const from = r.width / 2 + 14, to = from + 5 + v * 55;
+      c.strokeStyle = `hsl(${250 + v * 90 + i} 100% 72%)`;
+      c.beginPath(); c.moveTo(x + Math.cos(a) * from, y + Math.sin(a) * from); c.lineTo(x + Math.cos(a) * to, y + Math.sin(a) * to); c.stroke();
+    }
+  }
+  frame = requestAnimationFrame(draw);
+}
+const watch = (node, onShow, onHide) => {
+  let open = false;
+  new MutationObserver(() => {
+    const now = !node.classList.contains("hidden");
+    if (now !== open) (open = now) ? onShow() : onHide();
+  }).observe(node, { attributes: true, attributeFilter: ["class"] });
+};
+watch(active, () => { frame = requestAnimationFrame(draw); }, () => {
+  cancelAnimationFrame(frame); source?.disconnect(); analyser = stream = null; data.fill(0);
+  active.classList.remove("clean"); local.style.cssText = "";
+});
+watch(incoming, () => { const go = () => navigator.vibrate?.([400, 200, 400]); go(); buzz = setInterval(go, 1800); }, () => { clearInterval(buzz); navigator.vibrate?.(0); });
+active.addEventListener("click", () => ctx?.resume());
+
+// нажатие на видео собеседника прячет кнопки
+$("#remoteVideo").addEventListener("click", () => active.classList.toggle("clean"));
+// своё видео можно перетаскивать
+let grab;
+local.addEventListener("pointerdown", (e) => { const r = local.getBoundingClientRect(); grab = [e.clientX - r.left, e.clientY - r.top]; local.setPointerCapture(e.pointerId); });
+local.addEventListener("pointermove", (e) => {
+  if (!grab) return;
+  const base = card.getBoundingClientRect();
+  Object.assign(local.style, { position: "absolute", right: "auto", bottom: "auto", left: `${e.clientX - base.left - grab[0]}px`, top: `${e.clientY - base.top - grab[1]}px` });
+});
+local.addEventListener("pointerup", () => (grab = null));
+local.addEventListener("pointercancel", () => (grab = null));
+
+// передняя / задняя камера
+let facing = "user";
+flip.onclick = async () => {
+  const call = window.azertaCall?.(), old = call?.localStream?.getVideoTracks()[0];
+  if (!old || !call.peer) return;
+  flip.disabled = true;
+  const next = facing === "user" ? "environment" : "user";
+  try {
+    old.stop();
+    const track = (await navigator.mediaDevices.getUserMedia({ video: { facingMode: next } })).getVideoTracks()[0];
+    if (window.azertaCall() !== call) return track.stop();
+    track.enabled = old.enabled;
+    await call.peer.getSenders().find((s) => s.track?.kind === "video")?.replaceTrack(track);
+    call.localStream.removeTrack(old); call.localStream.addTrack(track);
+    local.srcObject = call.localStream;
+    facing = next;
+  } catch (error) { console.warn("Не удалось переключить камеру", error); }
+  finally { flip.disabled = false; }
+};
+new MutationObserver(() => (flip.hidden = local.classList.contains("hidden"))).observe(local, { attributes: true, attributeFilter: ["class"] });
+flip.hidden = true;
