@@ -121,3 +121,39 @@ new MutationObserver(() => {
   was = now;
   active.classList.toggle("live", now);
 }).observe(state, { childList: true, characterData: true, subtree: true });
+
+// ── Демонстрация экрана ──
+if (navigator.mediaDevices?.getDisplayMedia) {
+  const share = document.createElement("button");
+  share.type = "button"; share.className = "call-share"; share.textContent = "🖥";
+  share.setAttribute("aria-label", "Демонстрация экрана (в видеозвонке)");
+  card.append(share);
+  share.onclick = async () => {
+    const call = window.azertaCall?.(), camera = call?.localStream?.getVideoTracks()[0];
+    const sender = call?.peer?.getSenders().find((s) => s.track?.kind === "video");
+    if (!camera || !sender) return alert("Демонстрация доступна в видеозвонке");
+    try {
+      const screen = (await navigator.mediaDevices.getDisplayMedia({ video: true })).getVideoTracks()[0];
+      await sender.replaceTrack(screen);
+      screen.onended = () => sender.replaceTrack(call.localStream.getVideoTracks()[0]).catch(console.warn);
+      const stopIfOver = setInterval(() => { if (window.azertaCall?.() !== call) { screen.stop(); clearInterval(stopIfOver); } }, 1000);
+    } catch (error) { console.warn(error); }
+  };
+}
+
+// ── Оценка качества после разговора ──
+let talked = false;
+new MutationObserver(() => {
+  if (!active.classList.contains("hidden")) { talked ||= state.textContent === "НА СВЯЗИ"; return; }
+  if (!talked) return;
+  talked = false;
+  const d = document.createElement("div");
+  d.className = "modal-overlay";
+  d.innerHTML = '<div class="modal-card x-box"><strong>Как было качество звонка?</strong><div class="x-row">' + [1, 2, 3, 4, 5].map((n) => `<button type="button" class="x-card">${n}★</button>`).join("") + "</div></div>";
+  d.querySelectorAll("button").forEach((b, i) => (b.onclick = () => {
+    d.remove();
+    if (i < 3) window.azertaRate?.(i + 1);
+  }));
+  d.onclick = (e) => e.target === d && d.remove();
+  document.body.append(d);
+}).observe(active, { attributes: true, subtree: true, childList: true });
