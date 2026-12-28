@@ -3339,6 +3339,7 @@ function renderMessages(messageDocs) {
   messagesElement.innerHTML = markup || `<div class="messages-empty"><span class="empty-message-mark">✳</span><strong>Здесь пока тихо</strong><span>Отправьте приветственное сообщение.</span></div>`;
   window.azertaParty?.(activeChat, messageDocs);
   window.azertaSocial?.(activeChat, messageDocs);
+  window.azertaMessages?.(activeChat, messageDocs);
   messagesElement.querySelectorAll("[data-image-url]").forEach((button) => button.addEventListener("click", () => showImage(button.dataset.imageUrl)));
   messagesElement.querySelectorAll("[data-firestore-image]").forEach((button) => button.addEventListener("click", () => {
     loadFirestoreMedia(button).then(showImage).catch((error) => showToast(`Не удалось открыть изображение: ${friendlyAuthError(error)}`, "error"));
@@ -5119,3 +5120,5 @@ window.azertaGroup = () => (activeChat && !activeChannel && activeChatData?.type
 window.azertaStartChat = startChat;
 window.azertaGifts = STAR_GIFTS;
 window.azertaLoad = loadChunkedAsset;
+window.azertaChat = () => (activeChat && !activeChannel && !["bot", "customBot", "miniApp", "channelContact"].includes(activeChatData?.type) ? { ...activeChatData, id: activeChat } : null);
+window.azertaSend = saveMessage;
