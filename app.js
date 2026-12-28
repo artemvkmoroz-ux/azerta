@@ -208,7 +208,7 @@ function uploadGif(file) {
     showToast("Сначала откройте чат, где можно отправлять сообщения.", "error");
     return;
   }
-  uploadChatMedia(file, { imageURL: true, fileName: file.name });
+  return uploadChatMedia(file, { imageURL: true, fileName: file.name });
 }
 
 function friendlyDeviceError(error, purpose) {
@@ -3285,7 +3285,7 @@ function renderMessages(messageDocs) {
   const previousScroll = messagesElement.scrollHeight - messagesElement.scrollTop - messagesElement.clientHeight;
   const mediaCollection = activeChannel ? "channels" : "chats";
   const mediaParentId = activeChannel ? activeChannelId : activeChat;
-  const visible = messageDocs.filter((item) => item.data().mediaReady !== false
+  const visible = messageDocs.filter((item) => item.data().mediaReady !== false && !item.data().deleted
     && !(item.data().hiddenFor || []).includes(currentUser.uid));
   let lastDate = "";
   const markup = visible.map((item) => {
@@ -3340,6 +3340,7 @@ function renderMessages(messageDocs) {
   window.azertaParty?.(activeChat, messageDocs);
   window.azertaSocial?.(activeChat, messageDocs);
   window.azertaMessages?.(activeChat, messageDocs);
+  window.azertaPosts?.(activeChannel ? activeChannelId : null, visible);
   messagesElement.querySelectorAll("[data-image-url]").forEach((button) => button.addEventListener("click", () => showImage(button.dataset.imageUrl)));
   messagesElement.querySelectorAll("[data-firestore-image]").forEach((button) => button.addEventListener("click", () => {
     loadFirestoreMedia(button).then(showImage).catch((error) => showToast(`Не удалось открыть изображение: ${friendlyAuthError(error)}`, "error"));
@@ -3856,6 +3857,7 @@ async function deleteMessage(messageId, forEveryone) {
         batch.delete(doc(chunksCollection, String(index)));
       }
       await batch.commit();
+      await window.azertaPurge?.(parentCollection, parentId, messageId);
       disposeMediaCacheForMessage(parentCollection, parentId, messageId);
       showToast("Сообщение удалено у всех.");
     } else {
@@ -4775,7 +4777,18 @@ function setupEvents() {
     }
   });
   messageInput.addEventListener("blur", clearTyping);
-  imageInput.addEventListener("change", () => {
+  imageInput.multiple = true;
+  imageInput.addEventListener("change", async () => {
+    const photos = [...(imageInput.files || [])].filter((item) => item.type.startsWith("image/"));
+    if (photos.length > 1) {
+      const chat = activeChat;
+      for (const photo of photos.slice(0, 10)) {
+        if (activeChat !== chat) break; // не отправлять в другой чат
+        await uploadImage(photo);
+      }
+      imageInput.value = "";
+      return;
+    }
     const file = imageInput.files?.[0];
     if (!file) return;
     if (file.type.startsWith("video/")) uploadVideo(file);
