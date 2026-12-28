@@ -1351,3 +1351,5 @@ html.ny .ambient-two { background: #1f8a69; }
 .m-lock input { font-size: 22px; text-align: center; padding: 10px; border-radius: 12px; border: 1px solid #ffffff33; background: none; color: #fff; }
 html.light { filter: invert(1) hue-rotate(180deg); background: #000; }
 html.light :is(img, video, canvas, .star-gift-emoji, .received-gift-emoji, .gift-message-emoji, .az-sticker) { filter: invert(1) hue-rotate(180deg); }
+.tr-box button { margin-top: 4px; padding: 4px 10px; border: 0; border-radius: 10px; background: #ffffff22; color: inherit; font-size: 12px; }
+.tr-text { max-width: 260px; margin-top: 4px; font-size: 13px; white-space: pre-wrap; }
