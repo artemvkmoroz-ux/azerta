@@ -24,7 +24,6 @@ button.onclick = async () => {
     alert("Уведомления включены на этом устройстве");
   } catch (error) { console.warn(error); alert("Не получилось включить уведомления: " + error.message); }
 };
-document.querySelector("#mobileSettingsPanel").append(button);
 
 let wasIn = false;
 onAuthStateChanged(auth, async (user) => {
@@ -40,3 +39,22 @@ window.azertaNotify = async (payload) => {
     await fetch(WORKER_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, idToken: await auth.currentUser.getIdToken() }) });
   } catch (error) { console.warn("Уведомление не отправлено", error); }
 };
+
+// предложить уведомления сразу после входа
+async function ask() {
+  if (!auth.currentUser || localStorage.getItem("azerta-push") || localStorage.getItem("azerta-push-later") > Date.now()) return;
+  if (!("Notification" in window) || Notification.permission === "denied" || !(await isSupported())) return;
+  if (document.querySelector("#pushAsk")) return;
+  const d = document.createElement("div");
+  d.id = "pushAsk"; d.className = "modal-overlay";
+  d.innerHTML = '<div class="modal-card x-box"><strong>🔔 Включить уведомления?</strong><p>Сообщения и звонки будут приходить, даже когда Azerta закрыта.</p><button type="button" class="x-card">Включить</button><button type="button" class="x-card">Позже</button></div>';
+  d.style.zIndex = 1500;
+  const [yes, later] = d.querySelectorAll("button");
+  yes.onclick = () => { d.remove(); button.click(); };
+  later.onclick = () => { localStorage.setItem("azerta-push-later", Date.now() + 86400000); d.remove(); };
+  document.body.append(d);
+}
+onAuthStateChanged(auth, (user) => {
+  if (user) setTimeout(() => ask().catch(console.warn), 1500);
+  else document.querySelector("#pushAsk")?.remove();
+});
