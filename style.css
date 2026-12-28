@@ -1332,3 +1332,12 @@ html.ny .ambient-two { background: #1f8a69; }
 @keyframes az-rainbow { to { background-position: 300% 0; } }
 .lux-gift { display: inline-block; width: 64px; height: 64px; vertical-align: middle; }
 .gift-message-emoji .lux-gift { width: 130px; height: 130px; }
+
+/* Все подарки анимированы */
+.star-gift-emoji, .received-gift-emoji, .gift-message-emoji { display: inline-block; animation: az-gift-float 1.8s ease-in-out infinite; }
+:nth-child(3n+2) > .star-gift-emoji, :nth-child(3n+2) > .received-gift-emoji { animation-name: az-gift-swing; }
+:nth-child(3n) > .star-gift-emoji, :nth-child(3n) > .received-gift-emoji { animation-name: az-gift-pulse; }
+.gift-message-emoji { animation-name: az-gift-pulse; }
+@keyframes az-gift-float { 50% { transform: translateY(-7px); } }
+@keyframes az-gift-swing { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+@keyframes az-gift-pulse { 50% { transform: scale(1.18); } }
