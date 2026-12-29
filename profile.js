@@ -23,6 +23,7 @@ async function card(uid) {
   name.dataset.uid = uid; close.type = "button"; close.onclick = () => d.remove();
   d.onclick = (e) => e.target === d && d.remove();
   c.append(v, close, avatar, name, nick); d.append(c); document.body.append(d);
+  window.azertaCardExtra?.(c, uid).catch(console.warn);
   bannerInto(v, uid, p).catch(console.warn);
 }
 window.azertaCard = card;
