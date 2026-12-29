@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { LUX_GIFTS } from "./gifts.js?v=3";
-import { stickerHTML } from "./stickers.js";
+import { stickerHTML } from "./stickers.js?v=2";
 import { showStatus, attachVideo, playStory } from "./extras.js";
 import {
   GoogleAuthProvider,
@@ -2329,7 +2329,7 @@ async function callMobilePeer(peerUid, kind) {
 }
 
 function messagePreview(...args) {
-  return String(messagePreviewRaw(...args) ?? "").replace(/\[\[([^|\]]+)\|[^\]]*\]\]/g, "[$1]").replace(/\|\|[\s\S]+?\|\|/g, "▒▒▒");
+  return String(messagePreviewRaw(...args) ?? "").replace(/stikers\/\S+/g, "🖼").replace(/\[\[([^|\]]+)\|[^\]]*\]\]/g, "[$1]").replace(/\|\|[\s\S]+?\|\|/g, "▒▒▒");
 }
 
 function messagePreviewRaw(message) {
