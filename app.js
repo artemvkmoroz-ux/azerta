@@ -5145,3 +5145,4 @@ window.azertaGifts = STAR_GIFTS;
 window.azertaLoad = loadChunkedAsset;
 window.azertaChat = () => (activeChat && !activeChannel && !["bot", "customBot", "miniApp", "channelContact"].includes(activeChatData?.type) ? { ...activeChatData, id: activeChat } : null);
 window.azertaSend = saveMessage;
+window.azertaIce = callConfiguration;
