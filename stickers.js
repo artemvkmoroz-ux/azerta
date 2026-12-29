@@ -31,4 +31,37 @@ const MAP = {
   "🌸": shape("M0 0C-30-20-10-48 0-30C10-48 30-20 0 0C20-30 48-10 30 0C48 10 20 30 0 0C30 20 10 48 0 30C-10 48-30 20 0 0C-20 30-48 10-30 0C-48-10-20-30 0 0Z", "#ff9fc4", move("rotate", "0;360", 5)),
   "☕": svg('<path d="M20 45h50v25q-4 22-25 22T20 70Z" fill="#c4b8ff"/>' + line("M70 52q18 0 14 14t-18 12", "#c4b8ff", 6) + `<g>${move("translate", "0 6;0 -8", 1.4)}${line("M34 34q-7-9 0-18M52 34q-7-9 0-18", "#ffffffaa")}</g>`)
 };
-export const stickerHTML = (emoji) => MAP[emoji] || svg(`<g>${jump}<text x="50" y="72" font-size="64" text-anchor="middle">${String(emoji).replace(/[<>&]/g, "")}</text></g>`);
+// стикеры из папки stikers
+const FILE = /^stikers\/[A-Za-z0-9_.%~()!*-]+\.(gif|jpe?g|png|webp)$/i;
+export const stickerHTML = (emoji) => FILE.test(emoji) ? `<img class="az-sticker" src="${emoji}" alt="Стикер" loading="lazy">` : MAP[emoji] || svg(`<g>${jump}<text x="50" y="72" font-size="64" text-anchor="middle">${String(emoji).replace(/[<>&]/g, "")}</text></g>`);
+
+// список файлов: на GitHub Pages берётся из репозитория, иначе из stikers/list.json
+let folder;
+async function listFiles() {
+  let names;
+  if (location.hostname.endsWith(".github.io")) {
+    const owner = location.hostname.split(".")[0];
+    const repo = location.pathname.split("/").filter((p) => p && !p.includes("."))[0] || location.hostname;
+    const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/stikers`);
+    if (response.ok) names = (await response.json()).map((f) => f.name);
+  }
+  if (!names) names = await (await fetch("stikers/list.json", { cache: "no-cache" })).json();
+  return names.map((n) => "stikers/" + encodeURIComponent(n).replace(/'/g, "%27")).filter((p) => FILE.test(p));
+}
+const grid = document.createElement("div"), note = document.createElement("small");
+grid.className = "st-folder";
+document.querySelector("#stickerGrid").before(grid, note);
+async function showFolder() {
+  note.textContent = grid.childElementCount ? "" : "Загружаю стикеры…";
+  try {
+    folder ||= await listFiles();
+    grid.replaceChildren(...folder.map((path) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.innerHTML = stickerHTML(path);
+      b.onclick = () => { document.querySelector("#closeStickerPicker").click(); window.azertaSend({ text: path, messageKind: "sticker" }); };
+      return b;
+    }));
+    note.textContent = folder.length ? "" : "В папке stikers пока нет картинок";
+  } catch (error) { console.warn(error); folder = null; note.textContent = "Не удалось загрузить папку stikers"; }
+}
+document.querySelector("#stickerButton").addEventListener("click", showFolder);
