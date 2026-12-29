@@ -42,3 +42,28 @@ if (avatars && picker) {
 // мелодия звонка переезжает в кастомизацию
 const tone = [...document.querySelectorAll("#mobileSettingsPanel label.x-box")].find((n) => n.textContent.includes("Мелодия звонка"));
 if (tone) $("#appearanceDialog .modal-card").append(tone);
+
+// разрешения на микрофон и камеру
+const permissions = el("div", "x-box"), status = el("small");
+const names = { microphone: "🎙 Микрофон", camera: "📷 Камера" };
+permissions.append(el("strong", "", "Разрешения"));
+for (const [kind, label] of Object.entries(names)) {
+  const b = el("button", "x-card", label);
+  b.type = "button";
+  const mark = (state) => (b.textContent = `${label}: ${{ granted: "разрешено ✓", denied: "запрещено", prompt: "разрешить" }[state] || "разрешить"}`);
+  navigator.permissions?.query({ name: kind }).then((p) => { mark(p.state); p.onchange = () => mark(p.state); }).catch(() => mark());
+  mark();
+  b.onclick = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(kind === "camera" ? { video: true } : { audio: true });
+      stream.getTracks().forEach((t) => t.stop()); // только проверяем доступ, ничего не записываем
+      mark("granted"); status.textContent = "";
+    } catch (error) {
+      if (error.name === "NotAllowedError") { mark("denied"); status.textContent = "Доступ запрещён. Включите его в настройках телефона или браузера для Azerta."; }
+      else status.textContent = "Не удалось включить: устройство не найдено или занято.";
+    }
+  };
+  permissions.append(b);
+}
+permissions.append(status);
+$("#mobileLogoutButton").before(permissions);
