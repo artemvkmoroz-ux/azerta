@@ -1383,3 +1383,4 @@ html.light :is(img, video, canvas, .star-gift-emoji, .received-gift-emoji, .gift
 .r-people { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; width: min(100%, 420px); }
 .r-person { padding: 26px 10px; text-align: center; border-radius: 18px; background: #ffffff10; opacity: .6; } .r-person.on { opacity: 1; box-shadow: 0 0 0 2px #4df0a6; }
 .r-leave { background: #e0245e !important; }
+.r-person.talk { box-shadow: 0 0 0 4px #ffd93d, 0 0 28px #ffd93d99 !important; transform: scale(1.04); }
