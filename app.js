@@ -3341,6 +3341,7 @@ function renderMessages(messageDocs) {
   messagesElement.innerHTML = markup || `<div class="messages-empty"><span class="empty-message-mark">✳</span><strong>Здесь пока тихо</strong><span>Отправьте приветственное сообщение.</span></div>`;
   window.azertaParty?.(activeChat, messageDocs);
   window.azertaSocial?.(activeChat, messageDocs);
+  window.azertaFire?.(activeChannel ? null : activeChat, messageDocs);
   window.azertaMessages?.(activeChat, messageDocs);
   window.azertaPosts?.(activeChannel ? activeChannelId : null, visible);
   messagesElement.querySelectorAll("[data-image-url]").forEach((button) => button.addEventListener("click", () => showImage(button.dataset.imageUrl)));
