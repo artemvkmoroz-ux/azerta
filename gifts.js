@@ -20,6 +20,11 @@ export async function loadFolderGifts() {
   try {
     const response = await fetch(new URL("./gifts/", import.meta.url));
     if (!response.ok) return [];
+    let prices = {};
+    try {
+      const pricesResponse = await fetch(new URL("./gifts/prices.json", import.meta.url));
+      if (pricesResponse.ok) prices = await pricesResponse.json();
+    } catch {}
     const html = await response.text();
     const document = new DOMParser().parseFromString(html, "text/html");
     const urls = [...document.querySelectorAll("a[href]")]
@@ -32,7 +37,9 @@ export async function loadFolderGifts() {
       const id = `folder_${encodeURIComponent(name).toLowerCase()}`;
       if (!name || seen.has(id)) return [];
       seen.add(id);
-      return [{ id, name, emoji: "🎁", price: 15, art: `<img class="folder-gift-image" src="${url.href.replace(/&/g, "&amp;").replace(/\"/g, "&quot;")}" alt="">` }];
+      const configuredPrice = Number(prices[file] ?? prices[name]);
+      const price = Number.isSafeInteger(configuredPrice) && configuredPrice >= 0 ? configuredPrice : 15;
+      return [{ id, name, emoji: "🎁", price, art: `<img class="folder-gift-image" src="${url.href.replace(/&/g, "&amp;").replace(/\"/g, "&quot;")}" alt="">` }];
     });
   } catch (error) {
     console.info("Каталог gifts недоступен для автозагрузки на этом хостинге.", error);
