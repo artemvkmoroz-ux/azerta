@@ -1432,3 +1432,15 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px #8b6cff44; }
 .n-badge[hidden] { display: none; }
 @keyframes n-pulse { 50% { scale: 1.18; box-shadow: 0 0 14px #ff4d6d; } }
 .y-badge { padding: 5px 12px; border-radius: 14px; background: linear-gradient(135deg, #d4a017, #8a5a00); color: #fff; font-size: 12px; }
+/* кнопка GIF заменена стикерами */
+#gifButton { display: none !important; }
+.st-folder { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 240px; overflow-y: auto; margin-bottom: 8px; }
+.st-folder button { border: 0; background: none; padding: 0; aspect-ratio: 1; }
+.st-folder .az-sticker { width: 100%; height: 100%; object-fit: contain; }
+img.az-sticker { object-fit: contain; }
+
+/* стикеры листаются вниз */
+#stickerPicker:not(.hidden) { display: flex; flex-direction: column; max-height: min(60vh, 440px); overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+#stickerPicker > * { flex-shrink: 0; }
+#stickerGrid, #stickerPicker .st-folder { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; grid-auto-flow: row !important; grid-auto-rows: auto !important; max-height: none !important; height: auto !important; overflow: visible !important; }
+.sticker-picker-heading { position: sticky; top: 0; z-index: 1; background: #171720; }
