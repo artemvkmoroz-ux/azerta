@@ -1,5 +1,5 @@
 import { auth, db } from "./firebase.js";
-import { LUX_GIFTS } from "./gifts.js?v=4";
+import { LUX_GIFTS, loadFolderGifts } from "./gifts.js?v=5";
 import { stickerHTML } from "./stickers.js?v=2";
 import { showStatus, attachVideo, playStory } from "./extras.js";
 import {
@@ -154,6 +154,7 @@ const STAR_TASKS = [
 ];
 const STAR_GIFTS = [
   ...LUX_GIFTS,
+  ...await loadFolderGifts(),
   { id: "heart", emoji: "💝", name: "Сердце с бантом", price: 15 },
   { id: "teddy", emoji: "🧸", name: "Плюшевый мишка", price: 15 },
   { id: "lollipop", emoji: "🍭", name: "Леденец", price: 15 },
