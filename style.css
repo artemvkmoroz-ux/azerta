@@ -1107,6 +1107,7 @@ body.appearance-blur-enabled .conversation { background-color: rgba(0, 0, 0, .76
 .star-gift-card { display: flex; min-width: 0; min-height: 134px; align-items: center; flex-direction: column; justify-content: center; gap: 5px; padding: 8px 5px; border: 1px solid #27272c; border-radius: 14px; background: linear-gradient(160deg, #19191d, #111); text-align: center; transition: transform .18s, border-color .18s, background .18s; }
 .star-gift-card:hover { transform: translateY(-2px); border-color: rgba(255, 209, 99, .32); background: linear-gradient(160deg, #242016, #14120e); }
 .star-gift-emoji { font-size: 38px; line-height: 1.05; filter: drop-shadow(0 3px 7px rgba(255, 205, 91, .13)); }
+.folder-gift-image { width: 72px; height: 72px; object-fit: contain; vertical-align: middle; }
 .star-gift-card strong { max-width: 100%; overflow: hidden; color: #e4e0e5; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .star-gift-card small { color: #edc96d; font-size: 8px; }
 .star-gift-card button { min-height: 25px; padding: 0 9px; border: 1px solid rgba(255, 207, 89, .22); border-radius: 8px; color: #f2d284; background: rgba(255, 192, 64, .08); font-size: 8px; cursor: pointer; }
