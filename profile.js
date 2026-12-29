@@ -25,6 +25,7 @@ async function card(uid) {
   c.append(v, close, avatar, name, nick); d.append(c); document.body.append(d);
   bannerInto(v, uid, p).catch(console.warn);
 }
+window.azertaCard = card;
 $("#chatHeaderName").addEventListener("click", () => { const uid = window.azertaPeer?.(); if (uid) card(uid).catch(console.warn); });
 $("#messages").addEventListener("click", (e) => { const uid = e.target.closest("strong[data-uid]")?.dataset.uid; if (uid) card(uid).catch(console.warn); });
 
