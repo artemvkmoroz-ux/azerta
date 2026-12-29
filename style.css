@@ -1453,3 +1453,18 @@ img.az-sticker { object-fit: contain; }
 .pr-hero select { margin-left: 8px; padding: 6px; border-radius: 10px; background: #0007; color: #fff; border: 1px solid #ffffff44; } .pr-hero small { display: block; margin-top: 6px; }
 #starsDialog :has(> .star-gift-emoji), #starsDialog :has(> .received-gift-emoji) { background: linear-gradient(160deg, #2a2252, #15112b) !important; border: 1px solid #ffd23f40 !important; border-radius: 20px !important; box-shadow: 0 8px 22px #0008, inset 0 1px 0 #ffffff1f; transition: translate .25s, box-shadow .25s; }
 @media (hover: hover) { #starsDialog :has(> .star-gift-emoji):hover { translate: 0 -5px; box-shadow: 0 14px 34px #7c5cff77; } }
+/* Огонёк */
+.s-streak { display: none; }
+.fire { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding: 2px 8px; border-radius: 12px; font-weight: 800; font-size: 13px; }
+.fire[hidden] { display: none; }
+.fire i { font-style: normal; display: inline-block; animation: az-flame .9s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+.fire.t3 { color: #ffb020; background: #ff8a0026; }
+.fire.t10 { color: #ff6b5e; background: #ff2d2d2e; } .fire.t10 i { filter: hue-rotate(-20deg) saturate(1.5); }
+.fire.t30 { color: #c9a0ff; background: #8b3dff33; } .fire.t30 i { filter: hue-rotate(250deg); }
+.fire.t100 { color: #6fd8ff; background: #00a6ff33; box-shadow: 0 0 14px #00c2ff88; } .fire.t100 i { filter: hue-rotate(180deg) brightness(1.2); }
+.fire.grey { color: #9a9aa5; background: #ffffff14; box-shadow: none; } .fire.grey i { filter: grayscale(1); animation: none; }
+@keyframes az-flame { from { scale: .92; rotate: -6deg; } to { scale: 1.12; rotate: 6deg; } }
+.fire-party { position: fixed; inset: 0; z-index: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000a; color: #fff; overflow: hidden; }
+.fire-party b { font-size: 120px; animation: az-flame .5s ease-in-out infinite alternate; } .fire-party strong { font-size: 30px; }
+.fire-party i { position: absolute; bottom: -40px; font-style: normal; animation: az-up-fly 2.4s ease-out forwards; }
+@keyframes az-up-fly { to { translate: 0 -105vh; opacity: 0; } }
