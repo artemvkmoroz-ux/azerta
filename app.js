@@ -4251,7 +4251,7 @@ function installPeerConnection(call) {
   }
   let relay = false;
   const report = () => {
-    diag.textContent = `TURN: ${relay ? "есть" : pc.iceGatheringState === "complete" ? "НЕ отвечает" : "проверка"} · связь: ${pc.iceConnectionState}`;
+    diag.textContent = `TURN: ${relay ? "есть" : pc.iceGatheringState === "complete" ? "НЕ отвечает" : "проверка"} · связь: ${pc.iceConnectionState} · отправлено: ${call.sent || 0} · получено: ${call.got || 0}`;
   };
   pc.addEventListener("icecandidate", (event) => { if (event.candidate?.candidate.includes(" typ relay")) relay = true; report(); });
   pc.addEventListener("icegatheringstatechange", report);
@@ -4287,10 +4287,12 @@ function installPeerConnection(call) {
       showToast("Не удалось подключиться к звонку. Попробуйте ещё раз или проверьте сеть.", "error");
     }
   };
+  const ticker = setInterval(() => (pc.signalingState === "closed" ? clearInterval(ticker) : report()), 1000);
   pc.onicecandidate = (event) => {
     if (!event.candidate || !call.id) return;
     const candidateType = call.incoming ? "answerCandidates" : "offerCandidates";
     addDoc(collection(db, "calls", call.id, candidateType), event.candidate.toJSON())
+      .then(() => (call.sent = (call.sent || 0) + 1))
       .catch((error) => {
         console.error("Не удалось сохранить ICE-кандидат.", error);
         if (!call.candidateErrorShown) {
@@ -4381,6 +4383,7 @@ function listenForCandidates(collectionName) {
     snapshot.docChanges().forEach((change) => {
       if (change.type !== "added") return;
       const candidate = new RTCIceCandidate(change.doc.data());
+      if (callState) callState.got = (callState.got || 0) + 1;
       const peer = callState?.peer;
       if (!peer || !callState) return;
       if (peer.remoteDescription) {
@@ -4406,7 +4409,7 @@ async function flushQueuedCandidates() {
   const candidates = callState.queuedCandidates || [];
   callState.queuedCandidates = [];
   for (const candidate of candidates) {
-    await callState.peer.addIceCandidate(candidate);
+    await callState.peer?.addIceCandidate(candidate).catch((error) => console.warn("Адрес пропущен", error));
   }
 }
 
@@ -4426,7 +4429,6 @@ async function acceptCall() {
     const peer = installPeerConnection(call);
     await peer.setRemoteDescription(call.data.offer);
     call.remoteDescriptionSet = true;
-    listenForCandidates("offerCandidates");
     const answer = await peer.createAnswer();
     await peer.setLocalDescription(answer);
     const callRef = doc(db, "calls", call.id);
