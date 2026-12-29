@@ -103,7 +103,7 @@ async function join(roomId) {
     current.stops.push(onSnapshot(ref, (s) => {
       const data = s.data(), live = new Set(Object.values(data.joined || {}));
       [...current.peers.keys()].filter((sid) => !live.has(sid)).forEach(drop);
-      people.replaceChildren(...data.members.map((u) => el("div", data.joined?.[u] ? "r-person on" : "r-person", `${data.names[u]}${data.joined?.[u] ? "" : " · ждём"}`)));
+      people.replaceChildren(...data.members.map((u) => Object.assign(el("div", data.joined?.[u] ? "r-person on" : "r-person", `${data.names[u]}${data.joined?.[u] ? "" : " · ждём"}`), { id: `rp-${u}` })));
       status.textContent = `В звонке: ${Object.keys(data.joined || {}).length}`;
     }, fail));
 
@@ -154,3 +154,26 @@ onAuthStateChanged(auth, (user) => {
     }
   }, console.warn);
 });
+
+// подсветка того, кто говорит
+let ctx;
+const meters = new Map(); // MediaStream -> analyser
+function level(stream) {
+  if (!meters.has(stream)) {
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    meters.set(stream, analyser);
+  }
+  const data = new Uint8Array(512);
+  meters.get(stream).getByteTimeDomainData(data);
+  return Math.sqrt(data.reduce((sum, v) => sum + (v - 128) ** 2, 0) / data.length);
+}
+setInterval(() => {
+  if (!room) return meters.clear();
+  ctx ||= new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume();
+  const mark = (uid, stream) => stream && document.getElementById(`rp-${uid}`)?.classList.toggle("talk", level(stream) > 6);
+  mark(auth.currentUser.uid, room.stream);
+  room.peers.forEach((p) => mark(p.uid, p.audio.srcObject));
+}, 200);
