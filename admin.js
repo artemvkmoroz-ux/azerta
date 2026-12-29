@@ -17,14 +17,18 @@ const act = async (promise) => { try { await promise; note.textContent = "Гот
 body.append(stats, el("strong", "", "Объявление"), text,
   btn("Опубликовать", () => text.value.trim() && act(setDoc(doc(db, "announcements", "current"), { text: text.value.trim(), createdAt: serverTimestamp() }))),
   btn("Убрать объявление", () => act(deleteDoc(doc(db, "announcements", "current")))),
+  el("strong", "", "Технические работы"),
+  btn("Включить", () => confirm("Закрыть Azerta для всех, кроме вас?") && act(setDoc(doc(db, "config", "maintenance"), { on: true }))),
+  btn("Выключить", () => act(setDoc(doc(db, "config", "maintenance"), { on: false }))),
   el("strong", "", "Пользователи"), search, note, list);
 
-let users = [], verified = new Set(), banned = new Set();
+let users = [], verified = new Set(), banned = new Set(), testers = new Set();
 async function load() {
   try {
-    const [u, v, b] = await Promise.all(["userDirectory", "verifiedUsers", "banned"].map((n) => getDocs(collection(db, n))));
+    const [u, v, b, t] = await Promise.all(["userDirectory", "verifiedUsers", "banned", "testers"].map((n) => getDocs(collection(db, n))));
     users = u.docs.map((d) => ({ ...d.data(), uid: d.id }));
-    verified = new Set(v.docs.map((d) => d.id)); banned = new Set(b.docs.map((d) => d.id));
+    verified = new Set(v.docs.map((d) => d.id)); banned = new Set(b.docs.filter((d) => !d.data().until || d.data().until.toMillis() > Date.now()).map((d) => d.id));
+    testers = new Set(t.docs.map((d) => d.id));
     const online = users.filter((x) => x.isOnline && Date.now() - (x.lastActive?.toMillis?.() || 0) < 75000).length;
     stats.textContent = `Пользователей: ${users.length} · в сети: ${online} · с галочкой: ${verified.size} · заблокировано: ${banned.size}`;
     render();
@@ -34,12 +38,18 @@ function render() {
   const q = search.value.trim().toLowerCase().replace(/^@/, "");
   list.replaceChildren(...users.filter((u) => `${u.name} ${u.nickname}`.toLowerCase().includes(q)).slice(0, 50).map((u) => {
     const line = el("div", "g-row");
+    line.style.flexWrap = "wrap";
     line.append(el("span", "", `${u.name || "?"} @${u.nickname}${banned.has(u.uid) ? " ⛔" : ""}`));
     const badge = doc(db, "verifiedUsers", u.uid), ban = doc(db, "banned", u.uid);
     line.append(btn(verified.has(u.uid) ? "Снять ✓" : "Дать ✓", () => act(verified.has(u.uid) ? deleteDoc(badge)
       : setDoc(badge, { uid: u.uid, nickname: u.nickname, name: u.name || u.nickname, grantedBy: auth.currentUser.uid, grantedAt: serverTimestamp() }))));
-    if (u.uid !== auth.currentUser.uid) line.append(btn(banned.has(u.uid) ? "Разбанить" : "Бан",
-      () => confirm(`${banned.has(u.uid) ? "Разбанить" : "Забанить"} @${u.nickname}?`) && act(banned.has(u.uid) ? deleteDoc(ban) : setDoc(ban, { at: serverTimestamp() }))));
+    const tester = doc(db, "testers", u.uid);
+    line.append(btn(testers.has(u.uid) ? "Снять 🧪" : "Тестер 🧪", () => act(testers.has(u.uid) ? deleteDoc(tester) : setDoc(tester, { at: serverTimestamp() }))));
+    if (u.uid !== auth.currentUser.uid) {
+      const banFor = (days) => confirm(`Забанить @${u.nickname} ${days ? `на ${days} дн.` : "навсегда"}?`) && act(setDoc(ban, days ? { until: new Date(Date.now() + days * 86400000) } : { at: serverTimestamp() }));
+      if (banned.has(u.uid)) line.append(btn("Разбанить", () => act(deleteDoc(ban))));
+      else line.append(btn("Бан 1 д", () => banFor(1)), btn("7 д", () => banFor(7)), btn("∞", () => banFor(0)));
+    }
     return line;
   }));
 }
