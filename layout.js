@@ -43,27 +43,26 @@ if (avatars && picker) {
 const tone = [...document.querySelectorAll("#mobileSettingsPanel label.x-box")].find((n) => n.textContent.includes("Мелодия звонка"));
 if (tone) $("#appearanceDialog .modal-card").append(tone);
 
-// разрешения на микрофон и камеру
+// одна кнопка: все разрешения (микрофон, камера, уведомления)
 const permissions = el("div", "x-box"), status = el("small");
-const names = { microphone: "🎙 Микрофон", camera: "📷 Камера" };
-permissions.append(el("strong", "", "Разрешения"));
-for (const [kind, label] of Object.entries(names)) {
-  const b = el("button", "x-card", label);
-  b.type = "button";
-  const mark = (state) => (b.textContent = `${label}: ${{ granted: "разрешено ✓", denied: "запрещено", prompt: "разрешить" }[state] || "разрешить"}`);
-  navigator.permissions?.query({ name: kind }).then((p) => { mark(p.state); p.onchange = () => mark(p.state); }).catch(() => mark());
-  mark();
-  b.onclick = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia(kind === "camera" ? { video: true } : { audio: true });
-      stream.getTracks().forEach((t) => t.stop()); // только проверяем доступ, ничего не записываем
-      mark("granted"); status.textContent = "";
-    } catch (error) {
-      if (error.name === "NotAllowedError") { mark("denied"); status.textContent = "Доступ запрещён. Включите его в настройках телефона или браузера для Azerta."; }
-      else status.textContent = "Не удалось включить: устройство не найдено или занято.";
-    }
-  };
-  permissions.append(b);
+const all = el("button", "x-card", "🔐 Запросить все разрешения");
+all.type = "button";
+async function media(constraints) {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    stream.getTracks().forEach((t) => t.stop()); // только проверяем доступ, ничего не записываем
+    return "разрешено ✓";
+  } catch (error) { return error.name === "NotAllowedError" ? "запрещено" : "не найдено или занято"; }
 }
-permissions.append(status);
+all.onclick = async () => {
+  all.disabled = true;
+  // уведомления первыми: iPhone показывает этот запрос только сразу после нажатия
+  [...document.querySelectorAll("#mobileSettingsPanel button")].find((b) => b.textContent.includes("Уведомления"))?.click();
+  const mic = await media({ audio: true });
+  const camera = await media({ video: true });
+  const notices = !("Notification" in window) ? "недоступны" : { granted: "разрешены ✓", denied: "запрещены" }[Notification.permission] || "ждут ответа";
+  status.textContent = `Микрофон: ${mic} · Камера: ${camera} · Уведомления: ${notices}`;
+  all.disabled = false;
+};
+permissions.append(all, status);
 $("#mobileLogoutButton").before(permissions);
