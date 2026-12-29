@@ -1378,3 +1378,8 @@ html.light :is(img, video, canvas, .star-gift-emoji, .received-gift-emoji, .gift
 .w-hello img { width: 120px; border-radius: 28px; animation: az-gift-float 2s ease-in-out infinite; } .w-hello strong { font-size: 34px; }
 .w-start { padding: 14px 48px; border: 0; border-radius: 24px; background: #a293ff; color: #17123a; font-weight: 700; }
 .bot-button { display: block; width: 100%; margin-top: 6px; padding: 8px; border: 1px solid #ffffff44; border-radius: 10px; background: #ffffff14; color: inherit; }
+.call-plus { position: absolute; top: 72px; right: 16px; z-index: 5; width: 48px; height: 48px; border-radius: 50%; border: 1px solid #ffffff40; background: #0007; color: #fff; font-size: 24px; }
+.r-room:not([hidden]) { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; background: radial-gradient(circle at 50% 0%, #4b2f9e, #10111a 65%); }
+.r-people { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; width: min(100%, 420px); }
+.r-person { padding: 26px 10px; text-align: center; border-radius: 18px; background: #ffffff10; opacity: .6; } .r-person.on { opacity: 1; box-shadow: 0 0 0 2px #4df0a6; }
+.r-leave { background: #e0245e !important; }
