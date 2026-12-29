@@ -1,6 +1,6 @@
 // Групповой аудиозвонок: каждый соединяется с каждым (до 6 человек)
 import { auth, db } from "./firebase.js";
-import { doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, deleteField, arrayUnion, collection, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, setDoc, getDocs, addDoc, updateDoc, deleteDoc, deleteField, arrayUnion, collection, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls = "", text = "") => Object.assign(document.createElement(tag), { className: cls, textContent: text });
@@ -19,20 +19,32 @@ const mute = btn("🎙 Микрофон включён", () => {
 view.append(el("h2", "", "Групповой звонок"), status, people, btn("＋ Добавить человека", () => addPerson().catch(fail)), mute, btn("Выйти из звонка", () => leave(), "x-card r-leave"));
 view.addEventListener("click", () => view.querySelectorAll("audio").forEach((a) => a.play().catch(() => {})));
 document.body.append(view);
-const fail = (e) => { console.warn(e); alert(e.code ? "Не получилось. Проверьте новые правила Firestore." : e.message); };
+const fail = (e) => { console.warn(e); alert(e.code === "permission-denied"
+  ? "База отклонила действие (permission-denied). Скорее всего, в Firebase не опубликован новый firestore.rules."
+  : `Не получилось: ${e.code || e.message}`); };
 
-async function askNick() {
-  const nick = prompt("Ник человека, которого добавить")?.trim().toLowerCase().replace(/^@/, "");
-  if (!nick) return null;
-  const claim = await getDoc(doc(db, "usernameClaims", nick));
-  if (!claim.exists()) throw new Error(`@${nick} не найден`);
-  return claim.data().uid;
+// выбор из контактов (собеседники личных чатов)
+async function pickContact(exclude) {
+  const me = auth.currentUser.uid;
+  const chats = await getDocs(query(collection(db, "chats"), where("participants", "array-contains", me)));
+  const uids = [...new Set(chats.docs.map((d) => d.data())
+    .filter((c) => (!c.type || c.type === "direct") && c.participants.length === 2)
+    .map((c) => c.participants.find((u) => u !== me)))].filter((u) => u && !exclude.includes(u));
+  const people = await Promise.all(uids.map(async (uid) => ({ uid, name: await nameOf(uid) })));
+  return new Promise((done) => {
+    const d = el("div", "modal-overlay"), box = el("div", "modal-card x-box g-panel");
+    const pick = (uid) => { d.remove(); done(uid); };
+    box.append(el("strong", "", "Кого добавить?"), ...people.sort((x, y) => x.name.localeCompare(y.name)).map((p) => btn(p.name, () => pick(p.uid))));
+    if (!people.length) box.append(el("p", "", "Нет контактов для добавления. Сначала начните с человеком личный чат."));
+    box.append(btn("Отмена", () => pick(null)));
+    d.style.zIndex = 700; d.append(box); document.body.append(d);
+  });
 }
 async function invite(roomId, uid, callId = "") {
   await updateDoc(doc(db, "rooms", roomId), { members: arrayUnion(uid), [`names.${uid}`]: await nameOf(uid), [`invited.${uid}`]: { at: serverTimestamp(), callId } });
 }
 async function addPerson() {
-  const uid = await askNick();
+  const uid = await pickContact((await getDoc(doc(db, "rooms", room.id))).data().members);
   if (uid) await invite(room.id, uid);
 }
 
@@ -42,8 +54,9 @@ const plus = btn("＋", async () => {
   if (!call?.id) return;
   try {
     const other = (await getDoc(doc(db, "calls", call.id))).data().participants.find((u) => u !== me);
-    const uid = await askNick();
-    if (!uid || uid === me || uid === other) return;
+    const uid = await pickContact([me, other]);
+    if (!uid) return;
+    if (window.azertaCall?.()?.id !== call.id) return alert("Звонок уже завершён");
     const ref = doc(collection(db, "rooms"));
     await setDoc(ref, { host: me, members: [me, other], names: { [me]: await nameOf(me), [other]: await nameOf(other) }, invited: {}, joined: {} });
     await invite(ref.id, uid);
