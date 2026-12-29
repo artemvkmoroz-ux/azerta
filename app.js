@@ -1022,7 +1022,8 @@ function linkifyMessageText(value = "") {
     buttons.push(`<a class="post-button" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(title)}</a>`);
     return "";
   });
-  return formatText(body.trim()) + buttons.join("");
+  const html = formatText(body.trim()).replace(/\{\{([^{}<>]{1,40})\}\}/g, '<button type="button" class="bot-button">$1</button>');
+  return html + buttons.join("");
 }
 
 function formatText(value = "") {
@@ -1892,6 +1893,7 @@ function showStory(storyId) {
   $("#storyViewerTime").textContent = `История исчезнет ${new Date(timestampMillis(story.expiresAt)).toLocaleString("ru-RU")}`;
   $("#storyViewer").classList.remove("hidden");
   playStory(story, loadChunkedAsset).catch((e) => showToast(e.message, "error"));
+  window.azertaStory?.(story).catch(console.warn);
 }
 
 function timestampMillis(timestamp) {
