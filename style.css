@@ -1426,3 +1426,9 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px #8b6cff44; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+.m-edited { display: block; font-size: 10px; opacity: .55; }
+.mobile-nav-item[data-mobile-tab="chats"] { position: relative; }
+.n-badge { position: absolute; top: 2px; right: 18%; min-width: 20px; padding: 2px 6px; border-radius: 12px; background: linear-gradient(135deg, #ff4d6d, #ff8a3d); color: #fff; font-size: 11px; animation: n-pulse 1.6s ease-in-out infinite; }
+.n-badge[hidden] { display: none; }
+@keyframes n-pulse { 50% { scale: 1.18; box-shadow: 0 0 14px #ff4d6d; } }
+.y-badge { padding: 5px 12px; border-radius: 14px; background: linear-gradient(135deg, #d4a017, #8a5a00); color: #fff; font-size: 12px; }
