@@ -1444,3 +1444,12 @@ img.az-sticker { object-fit: contain; }
 #stickerPicker > * { flex-shrink: 0; }
 #stickerGrid, #stickerPicker .st-folder { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; grid-auto-flow: row !important; grid-auto-rows: auto !important; max-height: none !important; height: auto !important; overflow: visible !important; }
 .sticker-picker-heading { position: sticky; top: 0; z-index: 1; background: #171720; }
+
+/* ═══ Меню звёзд, подарков и Premium ═══ */
+#starsDialog .modal-card { background: radial-gradient(circle at 15% 0%, #7c5cff66, transparent 45%), radial-gradient(circle at 90% 25%, #ff9f1a40, transparent 45%), #100d1f !important; border: 1px solid #ffd23f55; box-shadow: 0 30px 90px #000c, 0 0 60px #7c5cff33; max-height: 90vh; overflow-y: auto; }
+.pr-hero { position: relative; overflow: hidden; padding: 18px; margin-bottom: 12px; border-radius: 22px; background: linear-gradient(120deg, #4b2f9e, #9d174d, #b7791f, #4b2f9e); background-size: 300% 100%; animation: az-shine 9s linear infinite; color: #fff; flex-shrink: 0; }
+.pr-hero strong { font-size: 22px; } .pr-hero ul { margin: 8px 0; padding-left: 20px; line-height: 1.7; }
+.pr-hero::after { content: "✦ ✧ ✦"; position: absolute; top: 14px; right: 16px; color: #ffe27a; animation: az-gift-float 1.6s ease-in-out infinite; }
+.pr-hero select { margin-left: 8px; padding: 6px; border-radius: 10px; background: #0007; color: #fff; border: 1px solid #ffffff44; } .pr-hero small { display: block; margin-top: 6px; }
+#starsDialog :has(> .star-gift-emoji), #starsDialog :has(> .received-gift-emoji) { background: linear-gradient(160deg, #2a2252, #15112b) !important; border: 1px solid #ffd23f40 !important; border-radius: 20px !important; box-shadow: 0 8px 22px #0008, inset 0 1px 0 #ffffff1f; transition: translate .25s, box-shadow .25s; }
+@media (hover: hover) { #starsDialog :has(> .star-gift-emoji):hover { translate: 0 -5px; box-shadow: 0 14px 34px #7c5cff77; } }
