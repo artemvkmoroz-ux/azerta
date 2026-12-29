@@ -1384,3 +1384,45 @@ html.light :is(img, video, canvas, .star-gift-emoji, .received-gift-emoji, .gift
 .r-person { padding: 26px 10px; text-align: center; border-radius: 18px; background: #ffffff10; opacity: .6; } .r-person.on { opacity: 1; box-shadow: 0 0 0 2px #4df0a6; }
 .r-leave { background: #e0245e !important; }
 .r-person.talk { box-shadow: 0 0 0 4px #ffd93d, 0 0 28px #ffd93d99 !important; transform: scale(1.04); }
+
+/* ═══ Красивые кнопки и плавность ═══ */
+html, * { scroll-behavior: smooth; }
+button, .button, .file-picker-button, .post-button {
+  -webkit-tap-highlight-color: transparent;
+  transition: scale .18s cubic-bezier(.3,1.6,.5,1), filter .2s, box-shadow .25s, background-color .25s, border-color .25s, color .25s, opacity .25s;
+}
+@media (hover: hover) { button:not(:disabled):hover, .file-picker-button:hover, .post-button:hover { filter: brightness(1.18) saturate(1.1); } }
+button:not(:disabled):active, .file-picker-button:active, .post-button:active { scale: .93; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* основные кнопки: градиент, блик и мягкая тень */
+.x-card, .button, .w-start {
+  position: relative; overflow: hidden; cursor: pointer; font-weight: 600; border-radius: 16px;
+  border: 1px solid #ffffff26;
+  background-image: linear-gradient(135deg, #8b6cff40, #ff5ca826);
+  box-shadow: 0 6px 18px #00000040, inset 0 1px 0 #ffffff26;
+}
+.x-card::after, .button::after, .w-start::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, #ffffff33 50%, transparent 65%);
+  translate: -120% 0; transition: translate .7s;
+}
+.x-card:hover::after, .x-card:active::after, .button:hover::after, .button:active::after, .w-start:active::after { translate: 120% 0; }
+@media (hover: hover) { .x-card:hover, .button:hover { box-shadow: 0 10px 28px #7c5cff55, inset 0 1px 0 #ffffff33; } }
+.mobile-setting-action, .mobile-nav-item, .icon-button { border-radius: 16px; }
+.mobile-nav-item svg { transition: scale .3s cubic-bezier(.3,1.8,.5,1); }
+.mobile-nav-item.active svg, .mobile-nav-item[aria-selected="true"] svg { scale: 1.18; }
+
+/* плавные поля, окна, списки и разделы */
+input, textarea, select { transition: border-color .25s, box-shadow .25s, background-color .25s; }
+input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px #8b6cff44; }
+.modal-overlay:not(.hidden), .sub-page:not([hidden]), #stage:not([hidden]), .m-lock:not([hidden]) { animation: az-fade .28s ease-out; }
+.modal-overlay:not(.hidden) > .modal-card { animation: az-pop .34s cubic-bezier(.2,1.25,.4,1); }
+.mobile-tab-panel, #chatTabContent { animation: az-fade .25s ease-out; }
+.message-row { animation: az-rise .28s ease-out; }
+@keyframes az-fade { from { opacity: 0; } }
+@keyframes az-pop { from { opacity: 0; scale: .92; translate: 0 18px; } }
+@keyframes az-rise { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
