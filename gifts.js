@@ -15,36 +15,4 @@ export const LUX_GIFTS = [
   ["lux_phone", "Azerta Phone", "📱", 8000, art("#120a2e", "#7c5cff", '<g transform="rotate(10 50 50)"><path d="M32 10h36l10 10v60l-10 10H32L22 80V20Z" fill="#2a2150" stroke="#c4b8ff" stroke-width="3"/><rect x="28" y="20" width="44" height="60" rx="4" fill="#10111d"/><path d="M39 42v16M50 34v32M61 40v20" stroke="#c4b8ff" stroke-width="6" stroke-linecap="round">' + anim("translate", "0 0;0 -2;0 2;0 0", 0.9) + '</path><circle cx="50" cy="85" r="2.500" fill="#4df0a6"/></g>')],
 ].map(([id, name, emoji, price, svg]) => ({ id, name, emoji, price, art: svg }));
 
-// Read GIF files from the gifts folder when the static host exposes its directory index.
-export async function loadFolderGifts() {
-  try {
-    const response = await fetch(new URL("./gifts/", import.meta.url));
-    if (!response.ok) return [];
-    let prices = {};
-    try {
-      const pricesResponse = await fetch(new URL("./gifts/prices.json", import.meta.url));
-      if (pricesResponse.ok) prices = await pricesResponse.json();
-    } catch {}
-    const html = await response.text();
-    const document = new DOMParser().parseFromString(html, "text/html");
-    const urls = [...document.querySelectorAll("a[href]")]
-      .map((link) => new URL(link.getAttribute("href"), response.url))
-      .filter((url) => url.origin === location.origin && url.pathname.startsWith(new URL("./gifts/", import.meta.url).pathname) && /\.gif$/i.test(url.pathname));
-    const seen = new Set();
-    return urls.flatMap((url) => {
-      const file = decodeURIComponent(url.pathname.split("/").pop() || "");
-      const name = file.replace(/\.gif$/i, "");
-      const id = `folder_${encodeURIComponent(name).toLowerCase()}`;
-      if (!name || seen.has(id)) return [];
-      seen.add(id);
-      const configuredPrice = Number(prices[file] ?? prices[name]);
-      const price = Number.isSafeInteger(configuredPrice) && configuredPrice >= 0 ? configuredPrice : 15;
-      return [{ id, name, emoji: "🎁", price, art: `<img class="folder-gift-image" src="${url.href.replace(/&/g, "&amp;").replace(/\"/g, "&quot;")}" alt="">` }];
-    });
-  } catch (error) {
-    console.info("Каталог gifts недоступен для автозагрузки на этом хостинге.", error);
-    return [];
-  }
-}
-
 LUX_GIFTS.unshift({ id: "premium_gift", name: "Azerta Premium", emoji: "👑", price: 600, art: art("#2a1a4d", "#ffd23f", '<path d="M18 70L14 30l20 17 16-28 16 28 20-17-4 40Z" fill="#ffd23f" stroke="#fff" stroke-width="3"/><rect x="18" y="74" width="64" height="9" rx="4" fill="#ffb020"/><circle cx="50" cy="55" r="6" fill="#7c5cff"/>') });
