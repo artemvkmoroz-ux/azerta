@@ -1315,6 +1315,7 @@ function renderStarGiftCatalog() {
     <strong>${escapeHTML(gift.name)}</strong>
     <small>⭐ ${gift.price}</small>
     <button type="button" data-send-star-gift="${escapeHTML(gift.id)}"${recipient ? "" : " disabled"}>Подарить</button>
+${gift.id === "premium_gift" ? "" : `<button type="button" data-buy-self="${escapeHTML(gift.id)}">Купить себе</button>`}
   </article>`).join("");
 }
 
