@@ -51,6 +51,7 @@ window.azertaMessages = (chatId, docs) => {
     const counts = {};
     Object.values(m.reactions || {}).forEach((r) => r && (counts[r] = (counts[r] || 0) + 1));
     const bubble = node.querySelector(".message-bubble") || node;
+    if (m.edited) bubble.append(el("small", "m-edited", "изменено"));
     if (Object.keys(counts).length) bubble.append(el("div", "m-reactions", Object.entries(counts).map(([r, n]) => `${r} ${n}`).join("  ")));
     bubble.append(btn("⋯", (event) => {
       event.stopPropagation();
@@ -59,6 +60,14 @@ window.azertaMessages = (chatId, docs) => {
       const close = (promise) => { d.remove(); promise?.catch(fail); };
       for (const r of REACTIONS) row.append(btn(r, () => close(updateDoc(ref, { [`reactions.${me}`]: m.reactions?.[me] === r ? "" : r }))));
       const card = d.firstChild;
+      if (m.text && m.senderId === me && !["gift", "sticker"].includes(m.messageKind)) card.prepend(btn("✏️ Изменить", () => {
+        const text = prompt("Изменить сообщение", m.text)?.trim();
+        if (!text || text === m.text) return d.remove();
+        close(updateDoc(ref, { text, edited: true }).then(() => {
+          // если это последнее сообщение, обновляем и список чатов
+          if (docs.at(-1)?.id === item.id) return updateDoc(doc(db, "chats", chatId), { "lastMessage.text": text });
+        }));
+      }));
       if (m.text) card.prepend(
         btn("↪ Переслать", () => { clip = m.text; forward.hidden = false; close(); }),
         btn("📌 Закрепить", () => close(updateDoc(doc(db, "chats", chatId), { pinned: { id: item.id, text: m.text.slice(0, 80) } }))));
