@@ -1472,3 +1472,8 @@ img.az-sticker { object-fit: contain; }
 
 /* gif-подарки уже анимированы: дополнительных движений не добавляем */
 .star-gift-emoji:has(> img), .received-gift-emoji:has(> img), .gift-message-emoji:has(> img) { animation: none !important; }
+.v-line { display: block; text-align: center; opacity: .5; padding: 8px; }
+.h-hat { position: absolute; top: 90px; left: 50%; translate: -50% 0; font-size: 46px; rotate: -10deg; pointer-events: none; z-index: 1; }
+.c-again { position: fixed; left: 16px; right: 16px; bottom: 100px; z-index: 250; padding: 14px; border: 0; border-radius: 18px; background: linear-gradient(135deg, #12b76a, #0d7a4f); color: #fff; font-weight: 700; }
+.s-signal { display: block; color: #ffd93d; }
+.call-speaker { position: absolute; top: 128px; right: 16px; z-index: 5; width: 48px; height: 48px; border-radius: 50%; border: 1px solid #ffffff40; background: #0007; font-size: 20px; }
