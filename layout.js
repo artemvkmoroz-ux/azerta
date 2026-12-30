@@ -66,3 +66,15 @@ all.onclick = async () => {
 };
 permissions.append(all, status);
 $("#mobileLogoutButton").before(permissions);
+
+// обновить приложение: заново скачать файлы и перезапустить
+const update = el("button", "x-card", "🔄 Обновить приложение");
+update.type = "button";
+update.onclick = async () => {
+  update.disabled = true; update.textContent = "Обновляю…";
+  const files = [location.pathname, ...[...document.querySelectorAll("script[src], link[rel=stylesheet]")].map((n) => n.src || n.href),
+    ...["extras.js", "stickers.js", "gifts.js?v=3", "firebase.js"]].filter((u) => !/^https?:/.test(u) || u.startsWith(location.origin));
+  await Promise.allSettled(files.map((url) => fetch(url, { cache: "reload" })));
+  location.reload();
+};
+$("#mobileLogoutButton").before(update);
