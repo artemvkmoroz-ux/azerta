@@ -1469,3 +1469,6 @@ img.az-sticker { object-fit: contain; }
 .fire-party i { position: absolute; bottom: -40px; font-style: normal; animation: az-up-fly 2.4s ease-out forwards; }
 @keyframes az-up-fly { to { translate: 0 -105vh; opacity: 0; } }
 .lux-gift { object-fit: contain; }
+
+/* gif-подарки уже анимированы: дополнительных движений не добавляем */
+.star-gift-emoji:has(> img), .received-gift-emoji:has(> img), .gift-message-emoji:has(> img) { animation: none !important; }
