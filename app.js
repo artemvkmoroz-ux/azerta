@@ -1,5 +1,5 @@
 import { auth, db } from "./firebase.js";
-import { LUX_GIFTS, loadFolderGifts } from "./gifts.js?v=5";
+import { LUX_GIFTS } from "./gifts.js?v=4";
 import { stickerHTML } from "./stickers.js?v=2";
 import { showStatus, attachVideo, playStory } from "./extras.js";
 import {
@@ -154,7 +154,6 @@ const STAR_TASKS = [
 ];
 const STAR_GIFTS = [
   ...LUX_GIFTS,
-  ...await loadFolderGifts(),
   { id: "heart", emoji: "💝", name: "Сердце с бантом", price: 15 },
   { id: "teddy", emoji: "🧸", name: "Плюшевый мишка", price: 15 },
   { id: "lollipop", emoji: "🍭", name: "Леденец", price: 15 },
@@ -1316,7 +1315,6 @@ function renderStarGiftCatalog() {
     <strong>${escapeHTML(gift.name)}</strong>
     <small>⭐ ${gift.price}</small>
     <button type="button" data-send-star-gift="${escapeHTML(gift.id)}"${recipient ? "" : " disabled"}>Подарить</button>
-    <button type="button" data-send-self-star-gift="${escapeHTML(gift.id)}"${currentUser && starsWallet ? "" : " disabled"}>&#1057;&#1077;&#1073;&#1077;</button>
   </article>`).join("");
 }
 
@@ -1522,33 +1520,33 @@ async function buyAzertaPremium() {
   }
 }
 
-async function sendStarGift(itemId, toSelf = false) {
+async function sendStarGift(itemId) {
   const item = STAR_GIFTS.find((gift) => gift.id === itemId);
-  const recipient = toSelf && currentUser
-    ? { uid: currentUser.uid, name: currentProfile?.name || "Вы" }
-    : giftRecipient();
+  const recipient = giftRecipient();
   if (!item || !recipient || !currentUser || !starsWallet) {
     showStarsError("Подарки можно отправлять только в личном чате.");
     return;
   }
   const walletRef = doc(db, "starWallets", currentUser.uid);
-  const chatRef = toSelf ? null : doc(db, "chats", activeChat);
+  const chatRef = doc(db, "chats", activeChat);
   const operationRef = doc(collection(db, "starOperations"));
   const giftRef = doc(db, "starGifts", operationRef.id);
-  const messageRef = toSelf ? null : doc(collection(db, "chats", activeChat, "messages"));
+  const messageRef = doc(collection(db, "chats", activeChat, "messages"));
   try {
     await runTransaction(db, async (transaction) => {
-      const walletSnapshot = await transaction.get(walletRef);
-      const chatSnapshot = toSelf ? null : await transaction.get(chatRef);
-      if (!walletSnapshot.exists() || (!toSelf && !chatSnapshot?.exists())) throw new Error("Wallet or chat could not be loaded.");
+      const [walletSnapshot, chatSnapshot] = await Promise.all([
+        transaction.get(walletRef),
+        transaction.get(chatRef)
+      ]);
+      if (!walletSnapshot.exists() || !chatSnapshot.exists()) throw new Error("Не удалось загрузить кошелёк или чат.");
       const wallet = walletSnapshot.data();
-      const chat = chatSnapshot?.data();
-      if (!toSelf && (!chat.participants?.includes(currentUser.uid) || !chat.participants.includes(recipient.uid) || chat.participants.length !== 2)) {
+      const chat = chatSnapshot.data();
+      if (!chat.participants?.includes(currentUser.uid) || !chat.participants.includes(recipient.uid) || chat.participants.length !== 2) {
         throw new Error("Получатель больше не состоит в этом личном чате.");
       }
       if (!hasInfiniteStars() && wallet.balance < item.price) throw new Error(`Не хватает звёзд. Нужно ${item.price} ⭐.`);
       const text = `Подарок: ${item.name} ${item.emoji}`;
-      const message = toSelf ? null : {
+      const message = {
         senderId: currentUser.uid,
         senderName: currentProfile.name,
         text,
@@ -1573,30 +1571,30 @@ async function sendStarGift(itemId, toSelf = false) {
       transaction.set(operationRef, {
         senderId: currentUser.uid,
         recipientId: recipient.uid,
-        chatId: toSelf ? "" : activeChat,
+        chatId: activeChat,
         type: "gift",
         itemId: item.id,
-        ...(messageRef ? { messageId: messageRef.id } : {}),
+        messageId: messageRef.id,
         amount: item.price,
         createdAt: serverTimestamp()
       });
       transaction.set(giftRef, {
         senderId: currentUser.uid,
         recipientId: recipient.uid,
-        chatId: toSelf ? "" : activeChat,
+        chatId: activeChat,
         operationId: operationRef.id,
         itemId: item.id,
         amount: item.price,
         senderName: currentProfile.name,
         createdAt: serverTimestamp()
       });
-      if (messageRef) transaction.set(messageRef, message);
+      transaction.set(messageRef, message);
       transaction.update(walletRef, {
         balance: hasInfiniteStars() ? wallet.balance : wallet.balance - item.price,
         lastOperationId: operationRef.id,
         updatedAt: serverTimestamp()
       });
-      if (!toSelf) transaction.update(chatRef, {
+      transaction.update(chatRef, {
         lastMessage: { text, senderId: currentUser.uid, senderName: currentProfile.name, mediaType: "", messageKind: "gift" },
         lastMessageId: messageRef.id,
         lastSenderId: currentUser.uid,
@@ -1607,7 +1605,7 @@ async function sendStarGift(itemId, toSelf = false) {
       });
     });
     starsDialog.classList.add("hidden");
-    showToast(toSelf ? `Gift purchased for you: ${item.name}` : `Gift sent: ${item.name}`);
+    showToast(`Подарок «${item.name}» отправлен!`);
   } catch (error) {
     showStarsError(error.message || friendlyAuthError(error));
   }
@@ -4637,8 +4635,6 @@ function setupEvents() {
   $("#starGiftCatalog").addEventListener("click", (event) => {
     const button = event.target.closest("[data-send-star-gift]");
     if (button) sendStarGift(button.dataset.sendStarGift);
-    const selfButton = event.target.closest("[data-send-self-star-gift]");
-    if (selfButton) sendStarGift(selfButton.dataset.sendSelfStarGift, true);
   });
   $("#receivedGiftsList").addEventListener("click", (event) => {
     const button = event.target.closest("[data-sell-star-gift]");
@@ -5153,3 +5149,4 @@ window.azertaLoad = loadChunkedAsset;
 window.azertaChat = () => (activeChat && !activeChannel && !["bot", "customBot", "miniApp", "channelContact"].includes(activeChatData?.type) ? { ...activeChatData, id: activeChat } : null);
 window.azertaSend = saveMessage;
 window.azertaIce = callConfiguration;
+window.azertaRenderGifts = renderStarGiftCatalog;
