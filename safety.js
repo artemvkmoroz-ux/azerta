@@ -5,6 +5,8 @@ const $ = (s) => document.querySelector(s), t = (s) => window.azT?.(s) || s;
 const button = (text, action, cls = "x-card") => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text; b.onclick = action; return b; };
 
 const more = button("⋯", () => {
+  const channel = window.azertaActiveChannel?.();
+  if (channel) return window.azertaChannelPanel(channel);
   const group = window.azertaGroup?.();
   if (group) return window.azertaGroupPanel(group);
   const other = window.azertaPeer?.();
