@@ -1498,3 +1498,36 @@ img.az-sticker { object-fit: contain; }
 #authView #nickname:focus, #authView #password:focus { outline: 0; border-color: #c9a0ff; box-shadow: 0 0 30px #9b5cffaa; }
 #authView #googleSignIn, #authView form + div ~ button { width: auto; margin: 14px 4px 0; font-size: 13px; opacity: .75; }
 #authView[data-screen="signup"] .auth-card > button:not(.a-back) { display: none; }
+.v-free { padding: 4px 12px; border-radius: 12px; background: #12b76a33; color: #4df0a6; font-size: 12px; }
+
+/* ═══ Вход: плавность и красота ═══ */
+#authView { position: relative; isolation: isolate; overflow-x: hidden; }
+.a-sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.a-sky b { position: absolute; width: 75vmax; height: 75vmax; border-radius: 50%; filter: blur(80px); opacity: .38; animation: a-drift 14s ease-in-out infinite alternate; }
+.a-sky b:nth-child(1) { background: #6d28ff; top: -40vmax; left: -30vmax; }
+.a-sky b:nth-child(2) { background: #ff3d9a; bottom: -45vmax; right: -35vmax; animation-delay: -5s; }
+.a-sky b:nth-child(3) { background: #1fb6ff; top: 30%; left: 40%; width: 40vmax; height: 40vmax; opacity: .2; animation-delay: -9s; }
+.a-sky i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #c9a0ff; animation: a-twinkle ease-in-out infinite; }
+@keyframes a-drift { to { translate: 14vmax 9vmax; scale: 1.25; } }
+@keyframes a-twinkle { 0%, 100% { opacity: .1; translate: 0 0; } 50% { opacity: 1; translate: 0 -14px; } }
+.a-home > * { animation: a-in .8s cubic-bezier(.2,1.2,.3,1) both; }
+.a-home img { animation: a-in .8s cubic-bezier(.2,1.2,.3,1) both, a-float 4s ease-in-out .8s infinite; }
+.a-home h1 { animation: a-in .8s .12s cubic-bezier(.2,1.2,.3,1) both, az-shine 6s linear infinite; }
+.a-home .a-oval:nth-of-type(1) { animation-delay: .24s; } .a-home .a-oval:nth-of-type(2) { animation-delay: .36s; }
+#authView:not([data-screen="home"]) .auth-card { animation: none; }
+#authView:not([data-screen="home"]) .auth-card > *, #authView:not([data-screen="home"]) #authForm > * { animation: a-in .65s cubic-bezier(.2,1.1,.3,1) both; }
+#authView #authForm > :nth-child(3) { animation-delay: .08s; } #authView #authForm > :nth-child(4) { animation-delay: .16s; } #authView #authForm > #authSubmit { animation-delay: .24s; }
+@keyframes a-in { from { opacity: 0; translate: 0 34px; filter: blur(10px); } }
+@keyframes a-float { 50% { translate: 0 -12px; box-shadow: 0 18px 90px #c36bffcc; } }
+.a-oval, #authView #authSubmit { position: relative; overflow: hidden; background-size: auto, 300% 100% !important; animation-name: a-in; transition: scale .25s cubic-bezier(.3,1.7,.5,1), box-shadow .35s, letter-spacing .35s; }
+#authView #authSubmit { animation: a-in .65s .24s both, a-border 5s linear infinite; }
+.a-oval::before, #authView #authSubmit::before { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, #ffffff30 50%, transparent 65%); animation: a-sheen 3.6s ease-in-out infinite; }
+@keyframes a-sheen { 0%, 40% { translate: -120% 0; } 80%, 100% { translate: 120% 0; } }
+@keyframes a-border { to { background-position: 0 0, 300% 0; } }
+@media (hover: hover) { .a-oval:hover, #authView #authSubmit:hover { scale: 1.04; letter-spacing: .12em; box-shadow: 0 0 50px #a77bffaa, inset 0 0 30px #8b5cff55 !important; } }
+.a-oval:active, #authView #authSubmit:active { scale: .95; }
+.a-wave { position: absolute; width: 20px; height: 20px; margin: -10px; border-radius: 50%; background: #ffffff66; pointer-events: none; animation: a-wave .7s ease-out forwards; }
+@keyframes a-wave { to { scale: 22; opacity: 0; } }
+#authView #nickname:focus, #authView #password:focus { scale: 1.03; }
+#authView #nickname, #authView #password { transition: scale .3s cubic-bezier(.3,1.7,.5,1), box-shadow .35s, border-color .35s; }
+.a-back { transition: translate .25s, background-color .25s; } .a-back:active { translate: -6px 0; }
