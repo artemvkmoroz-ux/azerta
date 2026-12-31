@@ -4188,6 +4188,7 @@ function listenForCalls() {
     const ringing = snapshot.docs
       .filter((item) => item.data().calleeId === currentUser.uid && item.data().status === "ringing" && age(item) < 600000)
       .sort((x, y) => age(x) - age(y))[0];
+    window.azertaCaller = ringing?.data().callerId || window.azertaCaller;
     if (ringing && !callState) {
       const data = ringing.data();
       const caller = await getDirectoryUser(data.callerId);
@@ -4216,8 +4217,8 @@ function startCallSound() {
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.type = "sine";
-      oscillator.frequency.value = [660, 880, 440, 990][Number(localStorage.getItem("azerta-ring")) || 0];
-      if (localStorage.getItem("azerta-ring") === "3") oscillator.frequency.linearRampToValueAtTime(1320, context.currentTime + 0.4);
+      oscillator.frequency.value = [660, 880, 440, 990][Number((localStorage.getItem("azerta-ring-" + window.azertaCaller) ?? localStorage.getItem("azerta-ring"))) || 0];
+      if ((localStorage.getItem("azerta-ring-" + window.azertaCaller) ?? localStorage.getItem("azerta-ring")) === "3") oscillator.frequency.linearRampToValueAtTime(1320, context.currentTime + 0.4);
       gain.gain.setValueAtTime(0.0001, context.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.035, context.currentTime + 0.04);
       gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.45);
@@ -5151,3 +5152,5 @@ window.azertaChat = () => (activeChat && !activeChannel && !["bot", "customBot",
 window.azertaSend = saveMessage;
 window.azertaIce = callConfiguration;
 window.azertaRenderGifts = renderStarGiftCatalog;
+window.azertaJoinChannel = addChannelContact;
+window.azertaActiveChannel = () => (activeChannel ? activeChannelId : null);
