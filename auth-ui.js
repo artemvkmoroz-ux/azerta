@@ -36,3 +36,21 @@ form.addEventListener("submit", () => {
 }, true);
 show("home");
 onAuthStateChanged(auth, (user) => user && show("home"));
+
+// ── живой фон и волна от нажатия ──
+const sky = el("div", "a-sky", "<b></b><b></b><b></b>");
+for (let i = 0; i < 36; i++) {
+  const star = document.createElement("i");
+  star.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;animation-delay:${Math.random() * 5}s;animation-duration:${3 + Math.random() * 4}s`;
+  sky.append(star);
+}
+view.prepend(sky);
+view.addEventListener("pointerdown", (event) => {
+  const button = event.target.closest(".a-oval, #authSubmit");
+  if (!button) return;
+  const box = button.getBoundingClientRect(), wave = el("span", "a-wave");
+  wave.style.left = `${event.clientX - box.left}px`;
+  wave.style.top = `${event.clientY - box.top}px`;
+  button.append(wave);
+  setTimeout(() => wave.remove(), 700);
+});
