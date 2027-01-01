@@ -2122,7 +2122,7 @@ async function revokeVerifiedUser(uid) {
 
 async function renderChatList() {
   const version = ++renderChatsVersion;
-  const rows = await Promise.all(chatListData.filter((chat) => chat.type !== "bot").map(async (chat) => {
+  const rows = await Promise.all(chatListData.filter((chat) => !["bot", "support"].includes(chat.type)).map(async (chat) => {
     if (chat.type === "miniApp") {
       return { chat, person: { uid: chat.id, name: chat.title || "Мини-приложение", nickname: "Мини-приложение" } };
     }
@@ -2150,8 +2150,9 @@ async function renderChatList() {
   }));
   if (version !== renderChatsVersion) return;
   const botChat = chatListData.find((chat) => chat.type === "bot");
+  const supportRow = `<button class="chat-row support-chat-row" type="button" data-open-support><span class="avatar chat-avatar support-avatar">?</span><span class="chat-row-copy"><span class="chat-row-top"><strong>Чат поддержки</strong><small>ПОМОЩЬ</small></span><span class="chat-row-bottom"><span>Помощь и ответы на вопросы</span></span></span></button>`;
   const botRow = `<button class="chat-row bot-chat-row${activeChat === botChat?.id ? " selected" : ""}" type="button" data-open-bot><span class="avatar chat-avatar bot-avatar">✦</span><span class="chat-row-copy"><span class="chat-row-top"><strong>Azerta Бот</strong><small>ПОМОЩНИК</small></span><span class="chat-row-bottom"><span>Подсказки и команды</span></span></span></button>`;
-  chatListElement.innerHTML = botRow + rows.map(({ chat, person }) => {
+  chatListElement.innerHTML = supportRow + botRow + rows.map(({ chat, person }) => {
     const preview = messagePreview(chat.lastMessage);
     const unread = Number(chat.unread?.[currentUser.uid] || 0);
     const selected = activeChat === chat.id
@@ -2172,6 +2173,7 @@ async function renderChatList() {
     row.addEventListener("click", () => openChat(row.dataset.chatId));
   });
   chatListElement.querySelector("[data-open-bot]").addEventListener("click", openBotChat);
+  chatListElement.querySelector("[data-open-support]").addEventListener("click", openSupportChat);
   filterConversationList();
   const unreadTotal = chatListData.reduce((total, chat) => total + Number(chat.unread?.[currentUser.uid] || 0), 0);
   const badge = $("#mobileChatsBadge");
@@ -2208,7 +2210,7 @@ function filterConversationList() {
 
 async function renderMobileContacts() {
   const version = ++mobileContactsRenderVersion;
-  const rows = await Promise.all(chatListData.filter((chat) => !["group", "bot", "customBot"].includes(chat.type)).map(async (chat) => {
+  const rows = await Promise.all(chatListData.filter((chat) => !["group", "bot", "customBot", "support"].includes(chat.type)).map(async (chat) => {
     if (chat.type === "miniApp") {
       return {
         chat,
@@ -2785,7 +2787,10 @@ async function startChat(otherUid, displayName) {
           || !data.participants.includes(otherUid)) {
           throw new Error("Не удалось проверить участников этого чата.");
         }
-        transaction.update(chatRef, { [`displayNames.${currentUser.uid}`]: alias });
+        transaction.update(chatRef, {
+          [`displayNames.${currentUser.uid}`]: alias,
+          [`contacts.${currentUser.uid}`]: true
+        });
       } else {
         created = true;
         transaction.set(chatRef, {
@@ -2794,7 +2799,8 @@ async function startChat(otherUid, displayName) {
           updatedAt: serverTimestamp(),
           lastMessage: null,
           unread: { [currentUser.uid]: 0, [otherUid]: 0 },
-          displayNames: { [currentUser.uid]: alias }
+          displayNames: { [currentUser.uid]: alias },
+          contacts: { [currentUser.uid]: true, [otherUid]: false }
         });
       }
     });
@@ -2854,6 +2860,7 @@ async function openChat(chatId) {
   else if (activeChatData?.id !== chatId) activeChatData = null;
   $("#welcomeScreen").classList.add("hidden");
   $("#chatScreen").classList.remove("hidden");
+  $("#unknownContactWarning").classList.add("hidden");
   appView.classList.add("chat-open");
   chatListElement.querySelectorAll(".chat-row").forEach((row) => row.classList.toggle("selected", row.dataset.chatId === chatId));
   messagesElement.innerHTML = `  <div class="message-loading"><span></span><span></span><span></span></div>`;
@@ -2861,18 +2868,24 @@ async function openChat(chatId) {
   chatUnsubscribe = onSnapshot(chatRef, async (snapshot) => {
     if (!snapshot.exists()) return;
     activeChatData = { id: snapshot.id, ...snapshot.data() };
-    if (["group", "bot", "customBot"].includes(activeChatData.type)) {
-      const isBot = activeChatData.type === "bot" || activeChatData.type === "customBot";
-      const chatTitle = activeChatData.type === "bot" ? "Azerta Бот" : activeChatData.title || "Группа";
+    if (["group", "bot", "customBot", "support"].includes(activeChatData.type)) {
+      const isBot = ["bot", "customBot", "support"].includes(activeChatData.type);
+      const chatTitle = activeChatData.type === "bot"
+        ? "Azerta Бот"
+        : activeChatData.type === "support"
+          ? "Чат поддержки"
+          : activeChatData.title || "Группа";
       $("#chatHeaderName").textContent = chatTitle;
       $("#chatHeaderAvatar").innerHTML = isBot
         ? `<span class="channel-header-mark">${activeChatData.type === "customBot" ? "🤖" : "✦"}</span>`
         : `<span class="group-header-mark">${escapeHTML(initials(activeChatData.title || "Группа"))}</span>`;
       $("#chatHeaderStatus").textContent = activeChatData.type === "bot"
         ? "Помощник Azerta · /помощь"
-        : activeChatData.type === "customBot"
-          ? `Бот · @${activeChatData.botNickname}`
-          : `Групповой чат · ${activeChatData.participants.length} участников`;
+        : activeChatData.type === "support"
+          ? "Помощь по приложению"
+          : activeChatData.type === "customBot"
+            ? `Бот · @${activeChatData.botNickname}`
+            : `Групповой чат · ${activeChatData.participants.length} участников`;
       $("#chatHeaderActions").classList.add("hidden");
       clearChatVideoBanner();
       updateAppearanceWallpaper();
@@ -2904,6 +2917,9 @@ async function openChat(chatId) {
     }
     setVerifiedName($("#chatHeaderName"), activeChatData.displayNames?.[currentUser.uid] || person.name, otherUid);
     $("#chatHeaderAvatar").innerHTML = avatarMarkup(person);
+    const isSavedContact = activeChatData.contacts?.[currentUser.uid] === true
+      || Boolean(activeChatData.displayNames?.[currentUser.uid]);
+    $("#unknownContactWarning").classList.toggle("hidden", isSavedContact);
     const presence = person.isOnline ? "В сети" : "Не в сети";
     showStatus(person);
     updateChatVideoBanner(person, chatId).catch((error) => console.warn("Не удалось загрузить видео-баннер собеседника.", error));
@@ -2932,7 +2948,12 @@ async function openChat(chatId) {
       return;
     }
     const person = await getDirectoryUser(other.id);
-    typingIndicator.querySelector("span:last-child").textContent = `${person.name || "Пользователь"} печатает`;
+    const action = other.data().recording === "video-circle"
+      ? "записывает видеокружок"
+      : other.data().recording
+        ? "записывает голосовое"
+        : "печатает";
+    typingIndicator.querySelector("span:last-child").textContent = `${person.name || "Пользователь"} ${action}`;
     typingIndicator.classList.remove("hidden");
   }, (error) => console.warn("Не удалось подписаться на статус набора текста.", error));
 }
@@ -3167,6 +3188,32 @@ async function createChannel(event) {
   }
 }
 
+async function openSupportChat() {
+  if (!currentUser) return;
+  const id = `${currentUser.uid}_support`;
+  const ref = doc(db, "chats", id);
+  try {
+    const snapshot = await getDoc(ref);
+    if (!snapshot.exists()) {
+      await setDoc(ref, {
+        type: "support",
+        title: "Чат поддержки",
+        createdBy: currentUser.uid,
+        participants: [currentUser.uid],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        lastMessage: null,
+        unread: { [currentUser.uid]: 0 },
+        contacts: { [currentUser.uid]: true }
+      });
+      await saveBotReply(id, "Здравствуйте! Напишите, с чем нужна помощь: вход, звонок, уведомления или настройки.");
+    }
+    await openChat(id);
+  } catch (error) {
+    showToast(`Не удалось открыть поддержку: ${friendlyAuthError(error)}`, "error");
+  }
+}
+
 async function openBotChat() {
   const id = `${currentUser.uid}${BOT_CHAT_SUFFIX}`;
   const ref = doc(db, "chats", id);
@@ -3241,6 +3288,15 @@ function getCustomBotReply(botChat, text) {
       && normalizedText.includes(item.trigger.toLocaleLowerCase("ru"))
   );
   return response?.reply || botChat.botGreeting || "Автор пока не настроил ответ на эту фразу.";
+}
+
+function getSupportReply(text) {
+  const normalized = text.toLocaleLowerCase("ru");
+  if (normalized.includes("вход") || normalized.includes("парол")) return "Для входа проверьте ник и пароль. Если пароль забыт, используйте смену пароля в настройках после входа.";
+  if (normalized.includes("уведом")) return "Откройте Настройки → Уведомления и разрешите уведомления браузера.";
+  if (normalized.includes("звон") || normalized.includes("микрофон")) return "Разрешите доступ к микрофону или камере в браузере и проверьте выбранное устройство.";
+  if (normalized.includes("фото") || normalized.includes("изображ")) return "Прикрепите фото через скрепку в строке сообщения. Поддерживаются изображения до 25 МБ.";
+  return "Получил обращение. Опишите проблему, устройство и браузер — так я быстрее подберу решение.";
 }
 
 function getBotReply(text) {
@@ -3625,14 +3681,18 @@ async function sendMessage(event) {
   }
   const text = messageInput.value.trim();
   if (!activeChat || !text) return;
-  const botChat = ["bot", "customBot"].includes(activeChatData?.type) ? { ...activeChatData } : null;
+  const botChat = ["bot", "customBot", "support"].includes(activeChatData?.type) ? { ...activeChatData } : null;
   messageInput.value = "";
   resizeMessageInput();
   const saved = await saveMessage({ text });
   saveCurrentDraft();
   clearTyping();
   if (saved && botChat) {
-    const reply = botChat.type === "customBot" ? getCustomBotReply(botChat, text) : getBotReply(text);
+    const reply = botChat.type === "customBot"
+      ? getCustomBotReply(botChat, text)
+      : botChat.type === "support"
+        ? getSupportReply(text)
+        : getBotReply(text);
     const identity = botChat.type === "customBot"
       ? { nickname: botChat.botNickname, name: botChat.title }
       : null;
@@ -4059,6 +4119,12 @@ function startMediaRecording(kind) {
       mediaRecorder.onstop = finishMediaRecording;
       recordingStartedAt = Date.now();
       mediaRecorder.start(250);
+      if (activeChat === recordingChatId) {
+        setDoc(doc(db, "chats", recordingChatId, "typing", currentUser.uid), {
+          updatedAt: serverTimestamp(),
+          recording: kind
+        }).catch((error) => console.warn("Не удалось обновить статус записи.", error));
+      }
       recordingTimer = setInterval(updateRecordingClock, 250);
       updateRecordingClock();
     } catch (error) {
@@ -4092,6 +4158,7 @@ function stopMediaRecording() {
 
 function finishMediaRecording() {
   const isVideo = recordingKind === "video-circle";
+  if (recordingChatId) deleteDoc(doc(db, "chats", recordingChatId, "typing", currentUser.uid)).catch(() => {});
   const duration = Math.max(1, Math.round((Date.now() - recordingStartedAt) / 1000));
   const blob = new Blob(recordingChunks, { type: mediaRecorder?.mimeType || (isVideo ? "video/webm" : "audio/webm") });
   const recordingURL = URL.createObjectURL(blob);
@@ -4122,6 +4189,7 @@ function finishMediaRecording() {
 function cancelMediaRecording() {
   clearInterval(recordingTimer);
   recordingTimer = null;
+  if (recordingChatId) deleteDoc(doc(db, "chats", recordingChatId, "typing", currentUser.uid)).catch(() => {});
   if (mediaRecorder && mediaRecorder.state !== "inactive") {
     mediaRecorder.onstop = null;
     mediaRecorder.stop();
@@ -4560,6 +4628,19 @@ function setupEvents() {
     applyAppearancePreferences({ gradient: false, blur: 0, spectrum: false });
     showToast("Не удалось загрузить локальные настройки оформления.", "error");
   }
+  const setupSettingsSearch = (inputId, rootId) => {
+    const input = document.getElementById(inputId);
+    const root = document.getElementById(rootId);
+    if (!input || !root) return;
+    input.addEventListener("input", () => {
+      const queryText = input.value.trim().toLocaleLowerCase("ru");
+      root.querySelectorAll(".mobile-setting-action, .setting-section, .x-box").forEach((item) => {
+        item.classList.toggle("settings-search-hidden", Boolean(queryText) && !item.textContent.toLocaleLowerCase("ru").includes(queryText));
+      });
+    });
+  };
+  setupSettingsSearch("settingsSearchInput", "mobileSettingsPanel");
+  setupSettingsSearch("desktopSettingsSearchInput", "appearanceDialog");
   restoreCustomFont().catch((error) => {
     console.error("Не удалось восстановить пользовательский шрифт.", error);
     showToast(`Не удалось восстановить пользовательский шрифт: ${error.message}`, "error");
@@ -4568,6 +4649,17 @@ function setupEvents() {
   authForm.addEventListener("submit", submitAuth);
   $("#googleSignIn").addEventListener("click", signInGoogle);
   $("#logoutButton").addEventListener("click", logout);
+  $("#openSupportButton")?.addEventListener("click", () => {
+    $("#profileMenu").classList.add("hidden");
+    openSupportChat();
+  });
+  $("#mobileSupportButton")?.addEventListener("click", openSupportChat);
+  $("#viewUnknownConversation")?.addEventListener("click", () => {
+    $("#unknownContactWarning").classList.add("hidden");
+  });
+  $("#closeUnknownContactWarning")?.addEventListener("click", () => {
+    $("#unknownContactWarning").classList.add("hidden");
+  });
   $("#profileButton").addEventListener("click", () => $("#profileMenu").classList.toggle("hidden"));
   document.querySelectorAll(".mobile-nav-item").forEach((button) => {
     button.addEventListener("click", () => setMobileTab(button.dataset.mobileTab));
@@ -4788,6 +4880,26 @@ function setupEvents() {
   imageInput.multiple = true;
   imageInput.addEventListener("change", async () => {
     const photos = [...(imageInput.files || [])].filter((item) => item.type.startsWith("image/"));
+    const previewStrip = $("#photoPreviewStrip");
+    if (photos.length) {
+      previewStrip.replaceChildren();
+      const previewUrls = photos.slice(0, 10).map((photo) => {
+        const box = document.createElement("div");
+        box.className = "photo-preview-item";
+        const image = document.createElement("img");
+        image.src = URL.createObjectURL(photo);
+        image.alt = "Предпросмотр фото";
+        box.append(image);
+        previewStrip.append(box);
+        return image.src;
+      });
+      previewStrip.classList.remove("hidden");
+      setTimeout(() => {
+        previewStrip.classList.add("hidden");
+        previewUrls.forEach((url) => URL.revokeObjectURL(url));
+        previewStrip.replaceChildren();
+      }, 3000);
+    }
     if (photos.length > 1) {
       const chat = activeChat;
       for (const photo of photos.slice(0, 10)) {
