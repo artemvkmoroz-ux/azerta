@@ -3206,7 +3206,10 @@ async function openSupportChat() {
         unread: { [currentUser.uid]: 0 },
         contacts: { [currentUser.uid]: true }
       });
-      await saveBotReply(id, "Здравствуйте! Напишите, с чем нужна помощь: вход, звонок, уведомления или настройки.");
+      await saveBotReply(id, "Здравствуйте! Напишите, с чем нужна помощь: вход, звонок, уведомления или настройки.", {
+        nickname: "azerta-support",
+        name: "Чат поддержки"
+      });
     }
     await openChat(id);
   } catch (error) {
@@ -3688,15 +3691,13 @@ async function sendMessage(event) {
   saveCurrentDraft();
   clearTyping();
   if (saved && botChat) {
-    const reply = botChat.type === "customBot"
-      ? getCustomBotReply(botChat, text)
-      : botChat.type === "support"
-        ? getSupportReply(text)
-        : getBotReply(text);
-    const identity = botChat.type === "customBot"
-      ? { nickname: botChat.botNickname, name: botChat.title }
-      : null;
-    setTimeout(() => saveBotReply(botChat.id, reply, identity), 450);
+    if (botChat.type !== "support") {
+      const reply = botChat.type === "customBot" ? getCustomBotReply(botChat, text) : getBotReply(text);
+      const identity = botChat.type === "customBot"
+        ? { nickname: botChat.botNickname, name: botChat.title }
+        : null;
+      setTimeout(() => saveBotReply(botChat.id, reply, identity), 450);
+    }
   }
 }
 
@@ -3768,7 +3769,7 @@ async function saveMessageRaw({
   const chatId = activeChat;
   const channelId = activeChannelId;
   const otherIds = isChannel ? [] : (activeChatData?.participants || []).filter((uid) => uid !== currentUser.uid);
-  const isBotChat = ["bot", "customBot"].includes(activeChatData?.type);
+  const isBotChat = ["bot", "customBot", "support"].includes(activeChatData?.type);
   if (!isChannel && !otherIds.length && !isBotChat) return;
   const parentCollection = isChannel ? "channels" : "chats";
   const parentId = isChannel ? channelId : chatId;
@@ -3825,6 +3826,10 @@ async function saveMessageRaw({
         updatedAt: serverTimestamp(),
         [`unread.${currentUser.uid}`]: 0
       };
+      if (activeChatData?.type === "support") {
+        const ownerUid = activeChatData.participants?.find((uid) => uid === senderId) || activeChatData.participants?.[0];
+        if (ownerUid) updates[`unread.${ownerUid}`] = increment(1);
+      }
       otherIds.forEach((uid) => { updates[`unread.${uid}`] = increment(1); });
       batch.update(parentRef, updates);
     };
