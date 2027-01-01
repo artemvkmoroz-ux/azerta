@@ -3342,6 +3342,7 @@ function renderMessages(messageDocs) {
   messagesElement.innerHTML = markup || `<div class="messages-empty"><span class="empty-message-mark">✳</span><strong>Здесь пока тихо</strong><span>Отправьте приветственное сообщение.</span></div>`;
   window.azertaParty?.(activeChat, messageDocs);
   window.azertaSocial?.(activeChat, messageDocs);
+  window.azertaChatUI?.(activeChat, visible, Boolean(activeChannel));
   window.azertaFire?.(activeChannel ? null : activeChat, messageDocs);
   window.azertaMessages?.(activeChat, messageDocs);
   window.azertaPosts?.(activeChannel ? activeChannelId : null, visible);
@@ -5154,3 +5155,4 @@ window.azertaIce = callConfiguration;
 window.azertaRenderGifts = renderStarGiftCatalog;
 window.azertaJoinChannel = addChannelContact;
 window.azertaActiveChannel = () => (activeChannel ? activeChannelId : null);
+window.azertaReply = insertQuotedReply;
