@@ -57,7 +57,7 @@ const ROWS = `Войти|Sign in|Entrar
 Завершить|End|Finalizar
 Поиск|Search|Buscar
 Найти в переписке...|Search in chat...|Buscar en el chat...
-Напишите сообщение...|Write a message...|Escribe un mensaje...
+Сообщение|Message|Mensaje
 Фон|Background|Fondo
 Выкл|Off|No
 Снег|Snow|Nieve
