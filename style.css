@@ -1479,3 +1479,15 @@ img.az-sticker { object-fit: contain; }
 .call-speaker { position: absolute; top: 128px; right: 16px; z-index: 5; width: 48px; height: 48px; border-radius: 50%; border: 1px solid #ffffff40; background: #0007; font-size: 20px; }
 
 .v-free { padding: 4px 12px; border-radius: 12px; background: #12b76a33; color: #4df0a6; font-size: 12px; }
+
+/* ═══ Поле сообщения: текст сверху, 4 значка снизу ═══ */
+#messageForm.composer { position: relative; display: grid !important; grid-template-columns: repeat(4, 1fr); grid-template-areas: "text text text text" "clip sticker circle voice"; align-items: center; gap: 2px 0; height: auto; min-height: 0; margin: 0 8px 8px; padding: 8px 10px 6px; border-radius: 30px; border: 1px solid #ffffff1c; background: #2c2a30e6; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+#messageForm #messageInput { grid-area: text; width: 100%; min-width: 0; padding: 8px 48px 8px 14px; border: 0; background: none; box-shadow: none; color: #fff; font-size: 18px; }
+#messageForm #messageInput::placeholder { color: #a5a3aa; }
+#messageForm .attach-button { grid-area: clip; } #messageForm #stickerButton { grid-area: sticker; } #messageForm #videoCircleButton { grid-area: circle; } #messageForm #voiceRecordButton { grid-area: voice; }
+#messageForm :is(.attach-button, #stickerButton, #videoCircleButton, #voiceRecordButton) { display: grid; place-items: center; justify-self: center; width: 52px; height: 44px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #fff; cursor: pointer; }
+#messageForm :is(.attach-button, #stickerButton, #videoCircleButton, #voiceRecordButton) svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#messageForm #voiceRecordButton.recording, #messageForm #videoCircleButton.recording { color: #ff5c7a; }
+#messageForm .composer-hint, #messageForm #gifButton { display: none !important; }
+#messageForm #sendButton { position: absolute; top: 10px; right: 12px; width: 40px; height: 40px; border-radius: 50%; transition: opacity .2s, scale .2s; }
+#messageForm #messageInput:placeholder-shown ~ #sendButton { opacity: 0; scale: .5; pointer-events: none; }
