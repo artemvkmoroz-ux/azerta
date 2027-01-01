@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=42">
+  <link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
   <div class="ambient ambient-one"></div>
@@ -215,15 +215,15 @@
         <div id="typingIndicator" class="typing-indicator hidden"><span class="typing-dots"><i></i><i></i><i></i></span><span></span></div>
         <div id="channelWriteNotice" class="channel-write-notice hidden">Публиковать в канале могут только moroz и zima9773.</div>
         <form id="messageForm" class="composer">
-          <label class="attach-button" for="imageInput" title="Прикрепить файл" aria-label="Прикрепить файл">＋</label>
+          <label class="attach-button" for="imageInput" title="Прикрепить файл" aria-label="Прикрепить файл"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11l-7.500 7.500a5 5 0 0 1-7-7L13 3a3.300 3.300 0 0 1 4.700 4.700l-8.500 8.500a1.700 1.700 0 0 1-2.400-2.400L14 6.500"/></svg></label>
           <input id="imageInput" type="file" accept="*/*" class="visually-hidden">
           <input id="gifInput" type="file" accept="image/gif,.gif" class="visually-hidden">
-          <button id="stickerButton" class="media-button composer-tool-button" type="button" aria-label="Стикеры" title="Стикеры">☺</button>
+          <button id="stickerButton" class="media-button composer-tool-button" type="button" aria-label="Стикеры" title="Стикеры"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c-5 0-9-4-9-9Zm0 0c5 0 9 4 9 9"/></svg></button>
           <button id="gifButton" class="media-button composer-tool-button" type="button" aria-label="Отправить GIF" title="Выбрать GIF">GIF</button>
-          <textarea id="messageInput" rows="1" maxlength="4000" placeholder="Напишите сообщение..." aria-label="Напишите сообщение"></textarea>
+          <textarea id="messageInput" rows="1" maxlength="4000" placeholder="Сообщение" aria-label="Напишите сообщение"></textarea>
           <span class="composer-hint">↵</span>
-          <button id="voiceRecordButton" class="media-button voice-button" type="button" aria-label="Записать голосовое сообщение" title="Голосовое сообщение">🎙</button>
-          <button id="videoCircleButton" class="media-button circle-button" type="button" aria-label="Записать видеокружок" title="Видеокружок">◉</button>
+          <button id="voiceRecordButton" class="media-button voice-button" type="button" aria-label="Записать голосовое сообщение" title="Голосовое сообщение"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button>
+          <button id="videoCircleButton" class="media-button circle-button" type="button" aria-label="Записать видеокружок" title="Видеокружок"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6"/><circle cx="12" cy="12" r="3.500"/></svg></button>
           <button id="sendButton" class="send-button" type="submit" aria-label="Отправить сообщение" title="Отправить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 20 18-8L3 4v6l12 2-12 2v6Z"/></svg></button>
         </form>
         <div id="uploadStatus" class="upload-status hidden"><span></span><div class="upload-track"><i></i></div><strong>0%</strong></div>
