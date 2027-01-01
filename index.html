@@ -90,6 +90,7 @@
         </button>
         <div id="profileMenu" class="profile-menu hidden">
           <div class="profile-menu-user"><strong id="myName"></strong><small id="myNickname"></small></div>
+          <button id="openSupportButton" class="profile-settings-button" type="button">Чат поддержки <span>?</span></button>
           <button id="openAppearanceButton" class="profile-settings-button" type="button">Оформление <span>✦</span></button>
           <button id="openMiniAppsSettingsButton" class="profile-settings-button" type="button">Мини-приложения и боты <span>⌘</span></button>
           <button id="logoutButton" type="button">Выйти <span>↗</span></button>
@@ -157,6 +158,11 @@
           <span id="mobileSettingsAvatar" class="avatar avatar-large"></span>
           <span><strong id="mobileSettingsName"></strong><small id="mobileSettingsNickname"></small></span>
         </div>
+        <label class="settings-search" for="settingsSearchInput">
+          <span>⌕</span>
+          <input id="settingsSearchInput" type="search" placeholder="Поиск по настройкам" autocomplete="off">
+        </label>
+        <button id="mobileSupportButton" class="mobile-setting-action" type="button"><span class="mobile-setting-icon">?</span><span><strong>Чат поддержки</strong><small>Помощь и ответы на вопросы</small></span><span class="mobile-setting-chevron">›</span></button>
         <button id="mobileAppearanceButton" class="mobile-setting-action" type="button"><span class="mobile-setting-icon">◉</span><span><strong>Кастомизация</strong><small>Цвет, эффекты и шрифт</small></span><span class="mobile-setting-chevron">⌄</span></button>
         <button id="mobileMiniAppsSettingsButton" class="mobile-setting-action" type="button"><span class="mobile-setting-icon">⌘</span><span><strong>Мини-приложения и боты</strong><small>Создать и управлять своими</small></span><span class="mobile-setting-chevron">›</span></button>
         <button id="openStarsButton" class="mobile-setting-action stars-setting-action" type="button"><span class="mobile-setting-icon">⭐</span><span><strong>Звёзды и подарки</strong><small>Задания, подарки и Azerta Premium</small></span><span class="mobile-setting-chevron">›</span></button>
@@ -210,10 +216,16 @@
           <video id="chatVideoBannerPlayer" autoplay muted loop playsinline></video>
           <span id="chatVideoBannerLabel"></span>
         </div>
+        <div id="unknownContactWarning" class="unknown-contact-warning hidden" role="status">
+          <span>Этого человека нет в контактах</span>
+          <button id="viewUnknownConversation" type="button">Посмотреть переписку?</button>
+          <button id="closeUnknownContactWarning" type="button" aria-label="Закрыть">×</button>
+        </div>
         <div id="messages" class="messages" aria-live="polite"></div>
         <button id="jumpToLatestButton" class="jump-to-latest hidden" type="button">↓ К последним</button>
         <div id="typingIndicator" class="typing-indicator hidden"><span class="typing-dots"><i></i><i></i><i></i></span><span></span></div>
         <div id="channelWriteNotice" class="channel-write-notice hidden">Публиковать в канале могут только moroz и zima9773.</div>
+        <div id="photoPreviewStrip" class="photo-preview-strip hidden" aria-label="Предпросмотр фото"></div>
         <form id="messageForm" class="composer">
           <label class="attach-button" for="imageInput" title="Прикрепить файл" aria-label="Прикрепить файл"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11l-7.500 7.500a5 5 0 0 1-7-7L13 3a3.300 3.300 0 0 1 4.700 4.700l-8.500 8.500a1.700 1.700 0 0 1-2.400-2.400L14 6.500"/></svg></label>
           <input id="imageInput" type="file" accept="*/*" class="visually-hidden">
@@ -450,6 +462,10 @@
       <span class="eyebrow">ВАШ AZERTA</span>
       <h2 id="appearanceTitle">Оформление</h2>
       <p>Настройте эффекты, акцент, шрифт, фото профиля и фон переписки.</p>
+      <label class="settings-search" for="desktopSettingsSearchInput">
+        <span>⌕</span>
+        <input id="desktopSettingsSearchInput" type="search" placeholder="Поиск по настройкам" autocomplete="off">
+      </label>
       <section class="setting-section">
         <div class="setting-heading"><strong>Уведомления о сообщениях</strong><small id="notificationsStatus">Проверяем поддержку браузера…</small></div>
         <button id="enableNotificationsButton" class="button button-secondary notification-setting-button" type="button">Включить уведомления</button>
