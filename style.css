@@ -1495,7 +1495,7 @@ img.az-sticker { object-fit: contain; }
 .v-free { padding: 4px 12px; border-radius: 12px; background: #12b76a33; color: #4df0a6; font-size: 12px; }
 
 /* ═══ Поле сообщения: текст сверху, 4 значка снизу ═══ */
-#messageForm.composer { position: relative; display: grid !important; grid-template-columns: repeat(4, 1fr); grid-template-areas: "text text text text" "clip sticker circle voice"; align-items: center; gap: 2px 0; height: auto; min-height: 0; margin: 0 8px 8px; padding: 8px 10px 6px; border-radius: 30px; border: 1px solid #ffffff1c; background: #2c2a30e6; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+#messageForm.composer { position: relative; display: grid !important; grid-template-columns: repeat(4, 1fr); grid-template-areas: "text text text text" "clip sticker circle voice"; align-items: center; gap: 2px 0; height: auto; min-height: 0; margin: 0 8px 14px; padding: 8px 10px 6px; border-radius: 30px; border: 1px solid #ffffff1c; background: #2c2a30e6; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 #messageForm #messageInput { grid-area: text; width: 100%; min-width: 0; padding: 8px 48px 8px 14px; border: 0; background: none; box-shadow: none; color: #fff; font-size: 18px; }
 #messageForm #messageInput::placeholder { color: #a5a3aa; }
 #messageForm .attach-button { grid-area: clip; } #messageForm #stickerButton { grid-area: sticker; } #messageForm #videoCircleButton { grid-area: circle; } #messageForm #voiceRecordButton { grid-area: voice; }
@@ -1505,6 +1505,9 @@ img.az-sticker { object-fit: contain; }
 #messageForm .composer-hint, #messageForm #gifButton { display: none !important; }
 #messageForm #sendButton { position: absolute; top: 10px; right: 12px; width: 40px; height: 40px; border-radius: 50%; transition: opacity .2s, scale .2s; }
 #messageForm #messageInput:placeholder-shown ~ #sendButton { opacity: 0; scale: .5; pointer-events: none; }
+@media (max-width: 900px) {
+  #messageForm.composer { margin-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}
 /* Жесты */
 #messages [data-message-id] { touch-action: pan-y; transition: translate .18s; }
 .message-row.g-swiping .message-bubble { box-shadow: 0 0 0 2px #a293ff; }
