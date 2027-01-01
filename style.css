@@ -1137,6 +1137,10 @@ body.appearance-blur-enabled .conversation { background-color: rgba(0, 0, 0, .76
 .gift-sell-button:disabled { opacity: .55; cursor: progress; }
 .gift-sold-label { flex: 0 0 auto; margin-left: auto; color: #8fcaad; font-size: 8px; }
 .premium-name-star { display: inline-flex; width: 15px; height: 15px; align-items: center; justify-content: center; margin-left: 4px; border: 1px solid rgba(255, 226, 151, .54); border-radius: 50%; color: #fff0bd; background: linear-gradient(145deg, #d49d36, #7d5317); box-shadow: 0 0 9px rgba(255, 198, 76, .2); font-size: 10px; line-height: 1; vertical-align: 1px; }
+.role-badge { display: inline-flex; height: 16px; align-items: center; justify-content: center; margin-left: 4px; padding: 0 5px; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; font-size: 7px; font-weight: 800; letter-spacing: .06em; vertical-align: 1px; }
+.role-developer { color: #d8efff; background: linear-gradient(135deg,#315f91,#18324f); box-shadow: 0 0 8px rgba(73,157,220,.22); }
+.role-creator { width: 16px; padding: 0; color: #fff1bb; background: linear-gradient(135deg,#c48a28,#7a4f10); box-shadow: 0 0 8px rgba(255,194,78,.22); }
+.role-support { color: #dfffe9; background: linear-gradient(135deg,#2e9b6c,#176044); }
 body.premium-active .mobile-settings-profile { border-color: rgba(255, 205, 94, .5); background: radial-gradient(ellipse at 82% 10%, rgba(255, 200, 83, .25), transparent 50%), linear-gradient(145deg, #302516, #111); }
 body.premium-active .mobile-settings-profile strong { color: #ffe5a7; }
 body.premium-active .profile-button { border-color: rgba(255, 205, 94, .58); box-shadow: 0 0 12px rgba(255, 194, 72, .12); }
@@ -1449,6 +1453,7 @@ input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 3px #8b6cff44; }
 /* кнопка GIF заменена стикерами */
 #gifButton { display: none !important; }
 .st-folder { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 240px; overflow-y: auto; margin-bottom: 8px; }
+.premium-sticker-folder button { font-size: 26px; filter: drop-shadow(0 3px 8px rgba(255,205,94,.2)); }
 .st-folder button { border: 0; background: none; padding: 0; aspect-ratio: 1; }
 .st-folder .az-sticker { width: 100%; height: 100%; object-fit: contain; }
 img.az-sticker { object-fit: contain; }
