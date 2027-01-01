@@ -1,3 +1,7 @@
+import { auth, db } from "./firebase.js";
+import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
 // Анимированные стикеры Azerta: оригинальные SVG, ключ — эмодзи из сообщения
 const svg = (body) => `<svg class="az-sticker" viewBox="0 0 100 100" aria-hidden="true">${body}</svg>`;
 const move = (type, values, dur) => `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${dur}s" repeatCount="indefinite" additive="sum"/>`;
@@ -51,6 +55,33 @@ async function listFiles() {
 const grid = document.createElement("div"), note = document.createElement("small");
 grid.className = "st-folder";
 document.querySelector("#stickerGrid").before(grid, note);
+const premiumGrid = document.createElement("div");
+premiumGrid.className = "st-folder premium-sticker-folder";
+premiumGrid.hidden = true;
+const premiumNote = document.createElement("small");
+premiumNote.textContent = "Смайлы Azerta Premium";
+document.querySelector("#stickerGrid").before(premiumGrid, premiumNote);
+const PREMIUM_SMILES = ["👑", "💎", "🌟", "🦋", "🪄", "✨", "🫧", "🎀"];
+premiumGrid.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-premium-smile]");
+  if (!button) return;
+  document.querySelector("#closeStickerPicker").click();
+  window.azertaSend({ text: button.dataset.premiumSmile, messageKind: "sticker" });
+});
+premiumGrid.innerHTML = PREMIUM_SMILES.map((smile) => `<button type="button" data-premium-smile="${smile}" aria-label="Premium смайл ${smile}">${smile}</button>`).join("");
+onAuthStateChanged(auth, async (user) => {
+  premiumGrid.hidden = true;
+  premiumNote.hidden = true;
+  if (!user) return;
+  try {
+    const wallet = await getDoc(doc(db, "starWallets", user.uid));
+    const enabled = wallet.exists() && wallet.data().premium === true;
+    premiumGrid.hidden = !enabled;
+    premiumNote.hidden = !enabled;
+  } catch (error) {
+    console.warn("Не удалось проверить Premium для смайлов.", error);
+  }
+});
 async function showFolder() {
   note.textContent = grid.childElementCount ? "" : "Загружаю стикеры…";
   try {
