@@ -61,6 +61,25 @@ async function useIcon(src) {
     link("manifest", URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" })));
   } catch (error) { console.warn(error); }
 }
+function drawHolidayIcon() {
+  const cv = document.createElement("canvas"), c = cv.getContext("2d");
+  cv.width = cv.height = 512;
+  const gradient = c.createLinearGradient(0, 0, 512, 512);
+  gradient.addColorStop(0, "#7063e8"); gradient.addColorStop(1, "#20243c");
+  c.fillStyle = gradient; c.fillRect(0, 0, 512, 512);
+  c.strokeStyle = "#f7f4ff"; c.lineWidth = 34; c.lineCap = "round";
+  [[190, 215, 300], [260, 175, 340], [330, 205, 310]].forEach(([x, top, bottom]) => {
+    c.beginPath(); c.moveTo(x, top); c.lineTo(x - 6, bottom); c.stroke();
+  });
+  c.fillStyle = "#f5f6ff";
+  c.beginPath(); c.moveTo(128, 178); c.quadraticCurveTo(255, 46, 394, 154); c.lineTo(376, 196); c.quadraticCurveTo(250, 108, 144, 218); c.closePath(); c.fill();
+  c.fillStyle = "#e84f67";
+  c.beginPath(); c.moveTo(136, 188); c.quadraticCurveTo(230, 22, 348, 76); c.quadraticCurveTo(278, 92, 184, 214); c.closePath(); c.fill();
+  c.beginPath(); c.arc(350, 76, 34, 0, Math.PI * 2); c.fillStyle = "#fff"; c.fill();
+  return cv.toDataURL("image/png");
+}
+const now = new Date(), isHolidaySeason = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 10);
+if (isHolidaySeason && !localStorage.getItem("azerta-icon")) useIcon(drawHolidayIcon());
 [["#2a2545", "#10111a"], ["#8576f5", "#3b2a9b"], ["#ff8d75", "#c2306b"], ["#35d0a0", "#0d5c75"]].map(drawIcon).forEach((src, i) => {
   if (localStorage.getItem("azerta-icon") === String(i)) useIcon(src);
   tile("#icons", src, `Значок ${i + 1}`, () => {
