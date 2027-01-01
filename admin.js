@@ -28,7 +28,7 @@ body.append(stats, el("strong", "", "Объявление"), text,
   el("strong", "", "Доступ к админ-панели"), adminNickname, grantAdmin,
   el("strong", "", "Пользователи"), search, note, list);
 
-let users = [], verified = new Set(), banned = new Set(), testers = new Set(), panelAdmins = new Set();
+let users = [], verified = new Set(), banned = new Set(), testers = new Set(), panelAdmins = new Set(), roleBadges = new Map();
 let isOwner = false, supportChats = [], activeSupportChat = null, supportStop = null;
 
 async function grantPanelAdmin() {
@@ -107,11 +107,12 @@ async function sendSupportReply() {
 
 async function load() {
   try {
-    const [u, v, b, t, admins] = await Promise.all(["userDirectory", "verifiedUsers", "banned", "testers", "adminPanels"].map((n) => getDocs(collection(db, n))));
+    const [u, v, b, t, admins, roles] = await Promise.all(["userDirectory", "verifiedUsers", "banned", "testers", "adminPanels", "roleBadges"].map((n) => getDocs(collection(db, n))));
     users = u.docs.map((d) => ({ ...d.data(), uid: d.id }));
     verified = new Set(v.docs.map((d) => d.id)); banned = new Set(b.docs.filter((d) => !d.data().until || d.data().until.toMillis() > Date.now()).map((d) => d.id));
     testers = new Set(t.docs.map((d) => d.id));
     panelAdmins = new Set(admins.docs.map((d) => d.id));
+    roleBadges = new Map(roles.docs.map((d) => [d.id, d.data()]));
     const online = users.filter((x) => x.isOnline && Date.now() - (x.lastActive?.toMillis?.() || 0) < 75000).length;
     stats.textContent = `Пользователей: ${users.length} · в сети: ${online} · с галочкой: ${verified.size} · заблокировано: ${banned.size}`;
     render();
@@ -128,6 +129,20 @@ function render() {
       : setDoc(badge, { uid: u.uid, nickname: u.nickname, name: u.name || u.nickname, grantedBy: auth.currentUser.uid, grantedAt: serverTimestamp() }))));
     const tester = doc(db, "testers", u.uid);
     line.append(btn(testers.has(u.uid) ? "Снять 🧪" : "Тестер 🧪", () => act(testers.has(u.uid) ? deleteDoc(tester) : setDoc(tester, { at: serverTimestamp() }))));
+    if (isOwner) {
+      const roleRef = doc(db, "roleBadges", u.uid);
+      const role = roleBadges.get(u.uid)?.role;
+      ["developer", "creator", "support"].forEach((value) => {
+        const label = value === "developer" ? "DEV" : value === "creator" ? "Создатель" : "Поддержка";
+        line.append(btn(role === value ? `Снять ${label}` : `Значок ${label}`, () =>
+          act(role === value ? deleteDoc(roleRef) : setDoc(roleRef, {
+            uid: u.uid,
+            role: value,
+            grantedBy: auth.currentUser.uid,
+            grantedAt: serverTimestamp()
+          }))));
+      });
+    }
     if (isOwner && u.uid !== auth.currentUser.uid) {
       const panel = doc(db, "adminPanels", u.uid);
       line.append(btn(panelAdmins.has(u.uid) ? "Снять админ-панель" : "Выдать админ-панель", () =>
