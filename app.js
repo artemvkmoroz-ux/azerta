@@ -98,6 +98,8 @@ let channelListUnsubscribe = null;
 let storyUnsubscribe = null;
 let verifiedUsersUnsubscribe = null;
 let verifiedUsers = new Map();
+let roleBadgesUnsubscribe = null;
+let roleBadges = new Map();
 let renderedMessageDocs = [];
 let updatesChannelData = null;
 let chatUnsubscribe = null;
@@ -148,7 +150,7 @@ const FIRESTORE_MEDIA_CHUNK_SIZE = 450 * 1024;
 const FIRESTORE_MEDIA_BATCH_CHUNKS = 8;
 const MAX_INLINE_APPEARANCE_CHARS = 300000;
 const STAR_TASKS = [
-  { id: "daily_checkin", title: "Заглянуть в Azerta", description: "Получайте награду раз в 20 часов.", amount: 10 },
+  { id: "daily_checkin", title: "Ежедневная награда за активность", description: "Получайте 10 звёзд раз в 20 часов.", amount: 10 },
   { id: "profile_photo", title: "Добавить фото профиля", description: "Покажите друзьям, как вы выглядите.", amount: 20 },
   { id: "first_chat", title: "Начать первое общение", description: "Создайте личный чат и отправьте привет.", amount: 25 }
 ];
@@ -306,8 +308,16 @@ function verifiedBadgeMarkup(uid) {
     : "";
 }
 
+function roleBadgeMarkup(uid) {
+  const role = roleBadges.get(uid)?.role;
+  if (role === "developer") return '<span class="role-badge role-developer" title="Разработчик Azerta" aria-label="Разработчик Azerta">DEV</span>';
+  if (role === "creator") return '<span class="role-badge role-creator" title="Создатель" aria-label="Создатель">★</span>';
+  if (role === "support") return '<span class="role-badge role-support" title="Поддержка Azerta" aria-label="Поддержка Azerta">SUP</span>';
+  return "";
+}
+
 function setVerifiedName(element, name, uid) {
-  element.innerHTML = `${escapeHTML(name || "Пользователь Azerta")}${premiumBadgeMarkup(uid)}${verifiedBadgeMarkup(uid)}`;
+  element.innerHTML = `${escapeHTML(name || "Пользователь Azerta")}${premiumBadgeMarkup(uid)}${roleBadgeMarkup(uid)}${verifiedBadgeMarkup(uid)}`;
 }
 
 function canManageVerifiedAccounts() {
@@ -1688,6 +1698,7 @@ async function ensureSignedInProfile(user) {
   listenForChannels();
   listenForStories();
   listenForVerifiedUsers();
+  listenForRoleBadges();
   ensureUpdatesChannel().catch((error) => {
     console.error("Не удалось подготовить канал обновлений.", error);
     showToast(`Канал обновлений недоступен: ${friendlyAuthError(error)}`, "error");
@@ -1728,16 +1739,19 @@ function stopAppListeners() {
   channelListUnsubscribe?.();
   storyUnsubscribe?.();
   verifiedUsersUnsubscribe?.();
+  roleBadgesUnsubscribe?.();
   clearTimeout(storiesExpiryTimer);
   chatListUnsubscribe = null;
   callListUnsubscribe = null;
   channelListUnsubscribe = null;
   storyUnsubscribe = null;
   verifiedUsersUnsubscribe = null;
+  roleBadgesUnsubscribe = null;
   starsWalletUnsubscribe = null;
   receivedGiftsUnsubscribe = null;
   soldGiftsUnsubscribe = null;
   starsWallet = null;
+  roleBadges = new Map();
   receivedGiftDocs = [];
   soldGiftIds.clear();
   premiumWalletCache.clear();
@@ -2029,6 +2043,16 @@ function listenForPeerPremium(uid) {
   });
 }
 
+function listenForRoleBadges() {
+  roleBadgesUnsubscribe?.();
+  roleBadgesUnsubscribe = onSnapshot(collection(db, "roleBadges"), (snapshot) => {
+    roleBadges = new Map(snapshot.docs.map((item) => [item.id, item.data()]));
+    renderChatList();
+    renderMobileContacts();
+    if (renderedMessageDocs.length) renderMessages(renderedMessageDocs);
+  }, (error) => console.warn("Не удалось загрузить значки ролей.", error));
+}
+
 function listenForVerifiedUsers() {
   verifiedUsersUnsubscribe?.();
   verifiedUsersUnsubscribe = onSnapshot(collection(db, "verifiedUsers"), (snapshot) => {
@@ -2165,7 +2189,7 @@ async function renderChatList() {
     const contactIcon = chat.type === "miniApp" ? "⌘" : chat.type === "channelContact" ? "▤" : "";
     return `<button class="chat-row${selected}${typeClass}" type="button" data-chat-id="${escapeHTML(chat.id)}">
       <span class="avatar chat-avatar">${chat.type === "customBot" ? `<span class="bot-avatar-mark">🤖</span>` : contactIcon ? `<span class="saved-contact-mark">${contactIcon}</span>` : avatarMarkup(person)}</span>
-      <span class="chat-row-copy"><span class="chat-row-top"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${premiumBadgeMarkup(person.uid)}${verifiedBadgeMarkup(person.uid)}</strong><time>${escapeHTML(timeLabel(chat.updatedAt))}</time></span>
+      <span class="chat-row-copy"><span class="chat-row-top"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${premiumBadgeMarkup(person.uid)}${roleBadgeMarkup(person.uid)}${verifiedBadgeMarkup(person.uid)}</strong><time>${escapeHTML(timeLabel(chat.updatedAt))}</time></span>
       <span class="chat-row-bottom"><span>${escapeHTML(preview)}</span>${unread ? `<i class="unread-badge">${unread > 99 ? "99+" : unread}</i>` : ""}</span></span>
     </button>`;
   }).join("");
@@ -2241,7 +2265,7 @@ async function renderMobileContacts() {
     const contactIcon = chat.type === "miniApp" ? "⌘" : chat.type === "channelContact" ? "▤" : "";
     return `<button class="mobile-contact-row" type="button" data-contact-chat-id="${escapeHTML(chat.id)}">
     <span class="avatar chat-avatar">${contactIcon ? `<span class="saved-contact-mark">${contactIcon}</span>` : avatarMarkup(person)}</span>
-    <span class="mobile-action-copy"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${premiumBadgeMarkup(person.uid)}${verifiedBadgeMarkup(person.uid)}</strong><small>${escapeHTML(subtitle)}</small></span>
+    <span class="mobile-action-copy"><strong>${escapeHTML(person.name || "Пользователь Azerta")}${premiumBadgeMarkup(person.uid)}${roleBadgeMarkup(person.uid)}${verifiedBadgeMarkup(person.uid)}</strong><small>${escapeHTML(subtitle)}</small></span>
     <span class="mobile-setting-chevron">›</span>
   </button>`;
   }).join("");
@@ -3394,7 +3418,7 @@ function renderMessages(messageDocs) {
     const controls = !message.deleted ? `<span class="message-actions">${textActions}<button type="button" data-delete-for-me="${escapeHTML(item.id)}" title="Удалить у себя">Удалить</button>${mine ? `<button type="button" data-delete-everyone="${escapeHTML(item.id)}" title="Удалить у всех">У всех</button>` : ""}</span>` : "";
     return `${divider}<article class="message-row${mine ? " mine" : ""}" data-message-id="${escapeHTML(item.id)}">
       ${mine ? "" : `<span class="avatar message-avatar">${avatarMarkup({ uid: message.senderId, name: message.senderName })}</span>`}
-      <div class="message-content"><div class="message-meta">${mine ? "" : `<strong data-uid="${escapeHTML(message.senderId)}">${escapeHTML(message.senderName || "Пользователь Azerta")}${premiumBadgeMarkup(message.senderId)}${verifiedBadgeMarkup(message.senderId)}</strong>`}<time>${escapeHTML(timeLabel(message.createdAt))}</time></div>
+      <div class="message-content"><div class="message-meta">${mine ? "" : `<strong data-uid="${escapeHTML(message.senderId)}">${escapeHTML(message.senderName || "Пользователь Azerta")}${premiumBadgeMarkup(message.senderId)}${roleBadgeMarkup(message.senderId)}${verifiedBadgeMarkup(message.senderId)}</strong>`}<time>${escapeHTML(timeLabel(message.createdAt))}</time></div>
       <div class="message-bubble">${body}<div class="message-foot">${receipt}${controls}</div></div></div>
     </article>`;
   }).join("");
