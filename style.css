@@ -1491,3 +1491,16 @@ img.az-sticker { object-fit: contain; }
 #messageForm .composer-hint, #messageForm #gifButton { display: none !important; }
 #messageForm #sendButton { position: absolute; top: 10px; right: 12px; width: 40px; height: 40px; border-radius: 50%; transition: opacity .2s, scale .2s; }
 #messageForm #messageInput:placeholder-shown ~ #sendButton { opacity: 0; scale: .5; pointer-events: none; }
+/* Жесты */
+#messages [data-message-id] { touch-action: pan-y; transition: translate .18s; }
+.message-row.g-swiping .message-bubble { box-shadow: 0 0 0 2px #a293ff; }
+.message-bubble { position: relative; }
+.g-edited { margin-right: 6px; opacity: .65; font-size: 10px; }
+.g-edit { border: 0; background: none; color: inherit; opacity: .6; padding: 0 5px; }
+.g-holder { position: relative; height: 0; z-index: 20; }
+.g-down { position: absolute; right: 14px; bottom: 10px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid #ffffff33; background: #2c2a30f2; color: #fff; font-size: 22px; }
+.g-down[hidden] { display: none; }
+.g-down b { position: absolute; top: -8px; left: 50%; translate: -50% 0; min-width: 20px; border-radius: 10px; background: #7c5cff; font-size: 11px; padding: 2px 6px; }
+.g-down b:empty { display: none; }
+.g-heart { position: absolute; left: 50%; top: 50%; translate: -50% -50%; font-size: 44px; pointer-events: none; animation: g-heart .8s ease-out forwards; }
+@keyframes g-heart { 30% { scale: 1.4; } 100% { translate: -50% -140%; opacity: 0; } }
